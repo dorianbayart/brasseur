@@ -24,7 +24,7 @@
 </p>
 
 ```sh
-brew install --cask dorianbayart/tap/brasseur
+brew install dorianbayart/tap/brasseur
 ```
 
 ## Why Brasseur
@@ -132,7 +132,7 @@ disabled in Homebrew, they explain why and what to use instead. One-click instal
 You need macOS 15 or later on an Apple silicon Mac, and [Homebrew](https://brew.sh).
 
 ```sh
-brew install --cask dorianbayart/tap/brasseur
+brew install dorianbayart/tap/brasseur
 ```
 
 Brasseur then keeps itself up to date: when there's nothing else left to upgrade and none

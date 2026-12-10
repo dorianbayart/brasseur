@@ -24,7 +24,7 @@
 </p>
 
 ```sh
-brew install --cask dorianbayart/tap/brasseur
+brew install dorianbayart/tap/brasseur
 ```
 
 ## Pourquoi Brasseur
@@ -139,7 +139,7 @@ remplacer. Installation en un clic.
 Il faut macOS 15 ou plus, sur un Mac Apple silicon, et [Homebrew](https://brew.sh).
 
 ```sh
-brew install --cask dorianbayart/tap/brasseur
+brew install dorianbayart/tap/brasseur
 ```
 
 Brasseur se met ensuite à jour tout seul : quand il n'y a plus d'autre mise à jour à faire et
