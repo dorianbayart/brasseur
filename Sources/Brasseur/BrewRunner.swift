@@ -10,6 +10,13 @@ struct CommandResult: Sendable {
     var ok: Bool { status == 0 && !timedOut && !cancelled }
     var stdoutString: String { String(decoding: stdout, as: UTF8.self) }
 
+    /// Connexion perdue en plein téléchargement (réseau coupé, Mac rendormi) : erreur passagère.
+    /// Codes de curl : 6/7 hôte injoignable, 18 transfert incomplet, 28 délai, 35 TLS, 52/55/56 connexion coupée.
+    /// Un fichier introuvable (22) ou une somme de contrôle fausse n'en font pas partie.
+    var downloadWasCut: Bool {
+        (stderr + "\n" + stdoutString).range(of: #"curl: \((6|7|18|28|35|52|55|56)\)"#, options: .regularExpression) != nil
+    }
+
     /// Dernières lignes utiles pour expliquer un échec.
     var failureSummary: String {
         if cancelled { return tr("Opération arrêtée.") }

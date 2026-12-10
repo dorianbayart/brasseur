@@ -79,8 +79,10 @@ final class AppModel: ObservableObject {
     private var learnedAdmin: Set<String> {
         didSet { defaults.set(Array(learnedAdmin), forKey: Keys.learnedAdmin) }
     }
-    /// Échecs récents de la mise à jour automatique : on ne réessaie pas avant 6 h.
-    private var autoFailures: [String: Date] = [:]
+    /// Échecs récents de la mise à jour automatique : pas de nouvel essai avant cette date.
+    private var autoRetryAt: [String: Date] = [:]
+    /// Mise à jour automatique reportée car le Mac est en veille : noté une fois au journal par veille.
+    private var deferredWhileAsleep = false
     private var started = false
     private var pathMonitor: NWPathMonitor?
     private var timers: [Timer] = []
@@ -125,7 +127,7 @@ final class AppModel: ObservableObject {
         let now = Date()
         return pendingPackages.filter { p in
             guard !p.inUse, !p.needsAdmin else { return false }
-            if let failed = autoFailures[p.id], now.timeIntervalSince(failed) < 6 * 3600 { return false }
+            if let retry = autoRetryAt[p.id], now < retry { return false }
             return true
         }
     }
@@ -253,6 +255,15 @@ final class AppModel: ObservableObject {
         guard autoUpgrade, runner != nil, loaded, isOnline, !isBusy else { return }
         if let lastAutoRun, Date().timeIntervalSince(lastAutoRun) < 120 { return }
         guard !autoEligiblePackages.isEmpty else { return }
+        // Le Mac se rendormirait en plein téléchargement : on attend qu'il soit vraiment allumé.
+        guard SystemPower.isFullyAwake else {
+            if !deferredWhileAsleep {
+                deferredWhileAsleep = true
+                appendLog(.info, tr("Mac en veille : mise à jour automatique reportée à son réveil."))
+            }
+            return
+        }
+        deferredWhileAsleep = false
         lastAutoRun = Date()
         upgrade(.automatic)
     }
@@ -498,6 +509,8 @@ final class AppModel: ObservableObject {
 
         let gen = generation
         var failures: [String] = []
+        /// Échecs dus à une connexion coupée en plein téléchargement : nouvel essai plus tôt.
+        var cutDownloads: Set<String> = []
         var formulae = list.filter { $0.kind == .formula }
         var casks = list.filter { $0.kind == .cask }
 
@@ -530,7 +543,12 @@ final class AppModel: ObservableObject {
                                      password: isAutomatic ? .denied : .prompt(operation: Self.upgradeDescription(formulae)),
                                      priority: isAutomatic ? .background : .utility,
                                      onLine: logSink)
-            if !r.ok { failures.append(contentsOf: formulae.map(\.name)); appendLog(.error, r.failureSummary) }
+            if !r.ok {
+                failures.append(contentsOf: formulae.map(\.name))
+                // Une seule commande pour toutes les formules : un téléchargement coupé les fait toutes échouer.
+                if r.downloadWasCut { cutDownloads.formUnion(formulae.map(\.name)) }
+                appendLog(.error, r.failureSummary)
+            }
             if r.cancelled { formulae = [] }
         }
         if !casks.isEmpty, gen == generation {
@@ -545,7 +563,10 @@ final class AppModel: ObservableObject {
                     guard !r.ok else { continue }
                     failures.append(cask.name)
                     let text = (r.stderr + r.stdoutString).lowercased()
-                    if text.contains("sudo") || text.contains("password") || text.contains("askpass") {
+                    if r.downloadWasCut {
+                        cutDownloads.insert(cask.name)
+                        appendLog(.error, r.failureSummary)
+                    } else if text.contains("sudo") || text.contains("password") || text.contains("askpass") {
                         learnedAdmin.insert(cask.id)
                         appendLog(.info, tr("%@ demande le mot de passe administrateur : il ne sera plus mis à jour automatiquement.", cask.name))
                     } else {
@@ -597,13 +618,22 @@ final class AppModel: ObservableObject {
         let failedNames = Set(failures).intersection(stillOutdated)
         let succeeded = list.filter { !stillOutdated.contains($0.name) }
         if isAutomatic {
-            for p in list where failedNames.contains(p.name) { autoFailures[p.id] = Date() }
+            for p in list where failedNames.contains(p.name) {
+                autoRetryAt[p.id] = Date().addingTimeInterval(cutDownloads.contains(p.name) ? 15 * 60 : 6 * 3600)
+            }
             if notifyNewUpdates, !succeeded.isEmpty { notifyAutoUpgrade(succeeded, failed: failedNames.count) }
         }
         if failedNames.isEmpty {
             appendLog(.success, tr("Terminé : %d paquet(s) traité(s).", list.count))
         } else if isAutomatic {
-            appendLog(.error, tr("Mise à jour automatique en échec pour : %@. Nouvel essai dans 6 h.", failedNames.sorted().joined(separator: ", ")))
+            let cut = failedNames.intersection(cutDownloads)
+            let others = failedNames.subtracting(cutDownloads)
+            if !cut.isEmpty {
+                appendLog(.error, tr("Téléchargement coupé pour : %@. Nouvel essai dans 15 min.", cut.sorted().joined(separator: ", ")))
+            }
+            if !others.isEmpty {
+                appendLog(.error, tr("Mise à jour automatique en échec pour : %@. Nouvel essai dans 6 h.", others.sorted().joined(separator: ", ")))
+            }
         } else {
             fail(tr("Échec pour : %@. Détails dans le journal.", failedNames.sorted().joined(separator: ", ")))
         }

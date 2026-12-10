@@ -56,6 +56,8 @@ private let englishStrings: [String: String] = [
     "Redémarrage du service %@ : %@": "Restarting service %@: %@",
     "Terminé : %d paquet(s) traité(s).": "Done: %d package(s) processed.",
     "Mise à jour automatique en échec pour : %@. Nouvel essai dans 6 h.": "Automatic upgrade failed for: %@. Retrying in 6 h.",
+    "Téléchargement coupé pour : %@. Nouvel essai dans 15 min.": "Download cut off for: %@. Retrying in 15 min.",
+    "Mac en veille : mise à jour automatique reportée à son réveil.": "Mac asleep: automatic upgrade postponed until it wakes.",
     "Échec pour : %@. Détails dans le journal.": "Failed: %@. See the log for details.",
     "Pas de réseau : installation impossible.": "No network: cannot install.",
     "%@ est installé.": "%@ is installed.",
@@ -286,8 +288,8 @@ private let englishStrings: [String: String] = [
     "Notifier les nouvelles mises à jour": "Notify about new updates",
     "Mise à jour": "Upgrading",
     "Mettre à jour automatiquement les paquets non utilisés": "Automatically upgrade packages not in use",
-    "Après chaque vérification, et dès qu'un paquet n'est plus utilisé. Sont exclus : les paquets utilisés, ignorés, épinglés, et ceux qui demandent le mot de passe administrateur. Un échec n'est retenté qu'au bout de 6 h.":
-        "After each check, and as soon as a package is no longer in use. Excluded: packages in use, ignored, pinned, and those requiring the administrator password. A failure is only retried after 6 h.",
+    "Après chaque vérification, et dès qu'un paquet n'est plus utilisé, mais jamais pendant que le Mac est en veille. Sont exclus : les paquets utilisés, ignorés, épinglés, et ceux qui demandent le mot de passe administrateur. Un échec est retenté au bout de 6 h, ou de 15 min si le téléchargement a été coupé.":
+        "After each check, and as soon as a package is no longer in use, but never while the Mac is asleep. Excluded: packages in use, ignored, pinned, and those requiring the administrator password. A failure is retried after 6 h, or after 15 min if the download was cut off.",
     "Fermer puis relancer les apps ouvertes": "Quit and relaunch open apps",
     "Sinon, une app ouverte est laissée de côté par « Tout mettre à jour ».": "Otherwise, “Upgrade All” skips open apps.",
     "Redémarrer les services brew mis à jour": "Restart upgraded brew services",

@@ -88,7 +88,7 @@ struct SettingsView: View {
             }
             Section(tr("Mise à jour")) {
                 Toggle(tr("Mettre à jour automatiquement les paquets non utilisés"), isOn: $model.autoUpgrade)
-                Text(tr("Après chaque vérification, et dès qu'un paquet n'est plus utilisé. Sont exclus : les paquets utilisés, ignorés, épinglés, et ceux qui demandent le mot de passe administrateur. Un échec n'est retenté qu'au bout de 6 h."))
+                Text(tr("Après chaque vérification, et dès qu'un paquet n'est plus utilisé, mais jamais pendant que le Mac est en veille. Sont exclus : les paquets utilisés, ignorés, épinglés, et ceux qui demandent le mot de passe administrateur. Un échec est retenté au bout de 6 h, ou de 15 min si le téléchargement a été coupé."))
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle(tr("Fermer puis relancer les apps ouvertes"), isOn: $model.quitAndRelaunch)
                 Text(tr("Sinon, une app ouverte est laissée de côté par « Tout mettre à jour »."))
