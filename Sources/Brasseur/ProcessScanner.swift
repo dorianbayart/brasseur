@@ -9,10 +9,10 @@ enum ProcessScanner {
         var pids = [pid_t](repeating: 0, count: Int(count) * 2)
         let found = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
         guard found > 0 else { return [] }
-        let ownPID = getpid()
+        // Brasseur compris : installé par brew, son propre cask est « utilisé » tant qu'il tourne.
         var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
         var paths = Set<String>()
-        for pid in pids.prefix(Int(found)) where pid > 0 && pid != ownPID {
+        for pid in pids.prefix(Int(found)) where pid > 0 {
             if proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 {
                 paths.insert(String(cString: buffer))
             }

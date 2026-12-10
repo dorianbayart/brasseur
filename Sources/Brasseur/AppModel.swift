@@ -63,7 +63,7 @@ final class AppModel: ObservableObject {
     private enum Keys {
         static let interval = "checkIntervalHours", autoCheck = "autoCheck", learnedAdmin = "learnedAdmin"
         static let restartServices = "restartServices", quitRelaunch = "quitAndRelaunch", notify = "notifyNewUpdates"
-        static let autoUpgrade = "autoUpgrade", lastCleanup = "lastCleanup"
+        static let autoUpgrade = "autoUpgrade", lastCleanup = "lastCleanup", selfUpdateAttempt = "selfUpdateAttempt"
         static let dock = "showInDock", openAtLaunch = "openWindowAtLaunch", ignored = "ignored", lastCheck = "lastCheck"
     }
 
@@ -127,6 +127,7 @@ final class AppModel: ObservableObject {
         let now = Date()
         return pendingPackages.filter { p in
             guard !p.inUse, !p.needsAdmin else { return false }
+            guard !isSelf(p) else { return false }   // Brasseur lui-même : voir selfUpdateCandidate
             if let retry = autoRetryAt[p.id], now < retry { return false }
             return true
         }
@@ -188,6 +189,7 @@ final class AppModel: ObservableObject {
         usage.tolerance = 5
         timers += [tick, usage]
 
+        reportSelfUpdate()
         // Chargement immédiat depuis l'état local de brew, puis vérification réseau si elle est due.
         enqueue(tr("Lecture des paquets installés")) { await self.reload() }
         scheduleTick()
@@ -254,7 +256,9 @@ final class AppModel: ObservableObject {
     func maybeAutoUpgrade() {
         guard autoUpgrade, runner != nil, loaded, isOnline, !isBusy else { return }
         if let lastAutoRun, Date().timeIntervalSince(lastAutoRun) < 120 { return }
-        guard !autoEligiblePackages.isEmpty else { return }
+        // Brasseur ne se met à jour que quand il n'y a plus rien d'autre à faire.
+        let selfUpdate = autoEligiblePackages.isEmpty ? selfUpdateCandidate : nil
+        guard !autoEligiblePackages.isEmpty || selfUpdate != nil else { return }
         // Le Mac se rendormirait en plein téléchargement : on attend qu'il soit vraiment allumé.
         guard SystemPower.isFullyAwake else {
             if !deferredWhileAsleep {
@@ -265,7 +269,62 @@ final class AppModel: ObservableObject {
         }
         deferredWhileAsleep = false
         lastAutoRun = Date()
-        upgrade(.automatic)
+        if let selfUpdate { startSelfUpdate(selfUpdate) } else { upgrade(.automatic) }
+    }
+
+    // MARK: Mise à jour de Brasseur lui-même
+
+    /// Chemin réel de cette copie de Brasseur.
+    private static let ownAppPath = Bundle.main.bundleURL.resolvingSymlinksInPath().path
+
+    /// Le cask de Brasseur, quand c'est cette copie-ci qu'il a installée.
+    func isSelf(_ p: BrewPackage) -> Bool {
+        p.kind == .cask && p.appPaths.contains { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path == Self.ownAppPath }
+    }
+
+    /// Sortie de brew pendant que Brasseur était fermé pour se mettre à jour.
+    private static var selfUpdateLog: URL? { AskpassSession.baseDirectory?.appendingPathComponent("self-update.log") }
+
+    /// Brasseur peut se mettre à jour seul : aucune fenêtre ouverte, pas d'échec dans les 6 dernières heures.
+    private var selfUpdateCandidate: BrewPackage? {
+        guard let p = pendingPackages.first(where: isSelf) else { return nil }
+        if let last = defaults.object(forKey: Keys.selfUpdateAttempt) as? Date,
+           Date().timeIntervalSince(last) < 6 * 3600 { return nil }
+        let windowOpen = NSApp.windows.contains { $0.styleMask.contains(.titled) && ($0.isVisible || $0.isMiniaturized) }
+        return windowOpen ? nil : p
+    }
+
+    /// Ferme Brasseur, le met à jour avec brew, puis le relance (voir BrewRunner.launchSelfUpgrade).
+    func startSelfUpdate(_ p: BrewPackage) {
+        enqueue(tr("Mise à jour de Brasseur")) {
+            guard let runner = self.runner, let log = Self.selfUpdateLog else { return }
+            try? FileManager.default.createDirectory(at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
+            // Noté avant : en cas d'échec, pas de nouvel essai avant 6 h, même après la relance.
+            self.defaults.set(Date(), forKey: Keys.selfUpdateAttempt)
+            do {
+                try runner.launchSelfUpgrade(cask: p.name, appPath: Self.ownAppPath, log: log)
+            } catch {
+                self.appendLog(.error, tr("Mise à jour de Brasseur impossible : %@", error.localizedDescription))
+                return
+            }
+            self.appendLog(.info, tr("Brasseur se ferme pour se mettre à jour, puis se relance."))
+            NSApp.terminate(nil)
+        }
+    }
+
+    /// Au lancement : résultat de la mise à jour faite pendant que Brasseur était fermé.
+    private func reportSelfUpdate() {
+        guard let log = Self.selfUpdateLog, let text = try? String(contentsOf: log, encoding: .utf8) else { return }
+        try? FileManager.default.removeItem(at: log)
+        if text.contains("status=0") {
+            defaults.removeObject(forKey: Keys.selfUpdateAttempt)
+            let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+            appendLog(.success, tr("Brasseur a été mis à jour : version %@.", version))
+        } else {
+            let lines = text.split(separator: "\n").map(String.init).filter { !$0.hasPrefix("status=") }
+            let reason = lines.last(where: { $0.hasPrefix("Error") }) ?? lines.last ?? "?"
+            appendLog(.error, tr("La mise à jour de Brasseur a échoué : %@. Nouvel essai dans 6 h.", reason))
+        }
     }
 
     func checkForUpdates(automatic: Bool = false) {
@@ -512,7 +571,9 @@ final class AppModel: ObservableObject {
         /// Échecs dus à une connexion coupée en plein téléchargement : nouvel essai plus tôt.
         var cutDownloads: Set<String> = []
         var formulae = list.filter { $0.kind == .formula }
-        var casks = list.filter { $0.kind == .cask }
+        // Brasseur ne peut pas se remplacer pendant qu'il tourne : il se met à jour en dernier, une fois fermé.
+        let selfPackage = list.first(where: isSelf)
+        var casks = list.filter { $0.kind == .cask && !isSelf($0) }
 
         // Fermer proprement les apps ouvertes pour les relancer après, plutôt que de laisser brew les tuer.
         var relaunch: [URL] = []
@@ -623,8 +684,9 @@ final class AppModel: ObservableObject {
             }
             if notifyNewUpdates, !succeeded.isEmpty { notifyAutoUpgrade(succeeded, failed: failedNames.count) }
         }
+        let handled = list.count - (selfPackage == nil ? 0 : 1)
         if failedNames.isEmpty {
-            appendLog(.success, tr("Terminé : %d paquet(s) traité(s).", list.count))
+            if handled > 0 { appendLog(.success, tr("Terminé : %d paquet(s) traité(s).", handled)) }
         } else if isAutomatic {
             let cut = failedNames.intersection(cutDownloads)
             let others = failedNames.subtracting(cutDownloads)
@@ -637,6 +699,7 @@ final class AppModel: ObservableObject {
         } else {
             fail(tr("Échec pour : %@. Détails dans le journal.", failedNames.sorted().joined(separator: ", ")))
         }
+        if let selfPackage, gen == generation { startSelfUpdate(selfPackage) }
     }
 
 

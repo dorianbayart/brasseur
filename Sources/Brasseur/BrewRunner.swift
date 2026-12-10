@@ -69,7 +69,7 @@ final class BrewRunner: @unchecked Sendable {
         case background
     }
 
-    private func environment(askpass: String) -> [String: String] {
+    fileprivate func environment(askpass: String) -> [String: String] {
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = "\(prefix)/bin:\(prefix)/sbin:/usr/bin:/bin:/usr/sbin:/sbin"
         env["HOMEBREW_NO_AUTO_UPDATE"] = "1"   // Brasseur lance lui-même `brew update`
@@ -310,5 +310,32 @@ private final class OutputCollector: @unchecked Sendable {
     private static let ansi = try! NSRegularExpression(pattern: "\u{1B}\\[[0-9;?]*[A-Za-z]")
     static func clean(_ s: String) -> String {
         ansi.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: "")
+    }
+}
+
+extension BrewRunner {
+    /// Met à jour le cask de Brasseur une fois Brasseur fermé, puis le relance sans l'afficher au premier plan.
+    /// brew ne peut pas remplacer l'app pendant qu'elle tourne : le travail est confié à un shell détaché,
+    /// qui survit à la fermeture de Brasseur. Sa sortie va dans `log`, lu au lancement suivant.
+    func launchSelfUpgrade(cask: String, appPath: String, log: URL) throws {
+        let script = """
+        pid="$1"; brew="$2"; cask="$3"; app="$4"; log="$5"
+        (
+          while kill -0 "$pid" 2>/dev/null; do sleep 1; done
+          "$brew" upgrade --cask --yes "$cask" >"$log" 2>&1
+          echo "status=$?" >>"$log"
+          open -g "$app"
+        ) </dev/null >/dev/null 2>&1 &
+        """
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", script, "sh", String(getpid()), brewPath, cask, appPath, log.path]
+        process.environment = environment(askpass: AskpassSession.denied().path)
+        process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()   // le shell rend la main tout de suite : le travail continue en arrière-plan
     }
 }

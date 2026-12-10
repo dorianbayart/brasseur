@@ -129,13 +129,21 @@ remplacer. Installation en un clic.
 
 Il faut macOS 15 ou plus, sur un Mac Apple silicon, et [Homebrew](https://brew.sh).
 
-1. Télécharger `Brasseur-<version>.zip` depuis les
-   [Releases](https://github.com/dorianbayart/brasseur/releases/latest).
-2. Le décompresser et placer `Brasseur.app` dans `~/Applications` ou `/Applications`.
+```sh
+brew install --cask dorianbayart/tap/brasseur
+```
 
-L'app n'est pas signée par un compte développeur Apple : au premier lancement, macOS la
-bloque. Pour l'autoriser, ouvrir Réglages Système › Confidentialité et sécurité ›
-« Ouvrir quand même », ou retirer la quarantaine :
+Brasseur se met ensuite à jour tout seul : quand il n'y a plus d'autre mise à jour à faire et
+qu'aucune de ses fenêtres n'est ouverte, il se ferme, se met à jour et se relance.
+
+Sans Homebrew, on peut aussi télécharger `Brasseur-<version>.zip` depuis les
+[Releases](https://github.com/dorianbayart/brasseur/releases/latest) et placer `Brasseur.app`
+dans `~/Applications` ou `/Applications`. Dans ce cas, il ne se met pas à jour tout seul.
+
+L'app n'est pas signée par un compte développeur Apple. Installée avec Homebrew, elle s'ouvre
+directement. Téléchargée à la main, macOS la bloque au premier lancement : pour l'autoriser,
+ouvrir Réglages Système › Confidentialité et sécurité › « Ouvrir quand même », ou retirer la
+quarantaine :
 
 ```sh
 xattr -dr com.apple.quarantine ~/Applications/Brasseur.app
@@ -154,7 +162,9 @@ Diagnostic sans interface : `~/Applications/Brasseur.app/Contents/MacOS/Brasseur
 
 ## Publier une version
 
-Pousser un tag `v*` : la CI GitHub construit l'app et publie une release avec le zip.
+Pousser un tag `v*` : la CI GitHub construit l'app et publie une release avec le zip. Dans
+l'heure, le tap [dorianbayart/homebrew-tap](https://github.com/dorianbayart/homebrew-tap) passe
+à la nouvelle version, et les Brasseur installés avec Homebrew se mettent à jour.
 
 ```sh
 git tag v1.0.1 && git push origin v1.0.1
