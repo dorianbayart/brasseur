@@ -4,9 +4,12 @@
 
 <h1 align="center">Brasseur</h1>
 
+<p align="center"><a href="README.en.md">English</a></p>
+
 <p align="center">
-  <strong>Homebrew sans le terminal</strong><br>
-  Une app macOS qui vit dans la barre des menus et garde vos paquets brew à jour.
+  <strong>Homebrew en pilote automatique</strong><br>
+  Homebrew gère vos paquets, Brasseur gère Homebrew. Cette app de la barre des menus garde
+  tout à jour à votre place, sans une ligne de commande.
 </p>
 
 <p align="center">
@@ -17,8 +20,12 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/hero.jpg" alt="La fenêtre des mises à jour de Brasseur et son menu dans la barre des menus">
+  <img src="docs/images/hero.jpg" alt="Brasseur, Homebrew en pilote automatique : la fenêtre des mises à jour et le menu de la barre des menus">
 </p>
+
+```sh
+brew install --cask dorianbayart/tap/brasseur
+```
 
 ## Pourquoi Brasseur
 
@@ -29,9 +36,9 @@ faut encore le redémarrer avec `brew services restart` : une commande de plus �
 connaître et à taper. Et il faut penser à faire tout ça régulièrement. Résultat : on
 oublie, et les paquets prennent du retard.
 
-Avec Brasseur, on lance l'app et c'est tout. Elle vérifie les nouvelles versions,
+Avec Brasseur, on installe l'app et c'est tout. Elle vérifie les nouvelles versions,
 installe les mises à jour toute seule, en fond, et fait le ménage de temps en temps.
-Rien à taper, rien à retenir.
+Elle se met même à jour elle-même. Rien à taper, rien à retenir.
 
 Elle fait aussi attention à ce qui tourne sur le Mac :
 
@@ -94,7 +101,9 @@ remplacer. Installation en un clic.
   pause hors ligne, relancée au retour du réseau et après une mise en veille, puis
   retentée 15 min après un échec.
 - **Mise à jour automatique** : ce qui n'est pas utilisé, ignoré, épinglé ni protégé
-  par le mot de passe administrateur se met à jour seul.
+  par le mot de passe administrateur se met à jour seul, mais jamais pendant que le Mac
+  est en veille. Un échec est retenté au bout de 6 h, ou de 15 min si le téléchargement
+  a été coupé.
 - **Apps ouvertes** : les fermer puis les relancer, ou les laisser de côté.
 - **Services** : redémarrer ceux qui ont été mis à jour.
 - **Application** : icône dans le Dock, ouverture de la fenêtre et lancement à
