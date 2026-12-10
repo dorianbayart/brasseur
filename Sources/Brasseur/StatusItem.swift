@@ -130,10 +130,14 @@ final class StatusItemController: NSObject {
         return menu
     }
 
+    /// Mêmes étiquettes que dans la fenêtre, pour savoir pourquoi un paquet n'est pas mis à jour seul.
     private func suffix(_ p: BrewPackage) -> String {
-        if model.activeIDs.contains(p.id) { return "  · " + tr("en cours") }
-        if model.queuedIDs.contains(p.id) { return "  · " + tr("en attente") }
-        return p.inUse ? "  · " + tr("utilisé") : ""
+        var tags: [String] = []
+        if model.activeIDs.contains(p.id) { tags.append(tr("en cours")) }
+        else if model.queuedIDs.contains(p.id) { tags.append(tr("en attente")) }
+        if p.inUse { tags.append(tr("utilisé")) }
+        if p.needsAdmin { tags.append(tr("admin")) }
+        return tags.map { "  · " + $0 }.joined()
     }
 
     private func info(_ title: String) -> NSMenuItem {
