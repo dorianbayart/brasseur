@@ -93,7 +93,6 @@
 
   <section id="safe" class="safe" aria-labelledby="safe-title">
     <div class="wrap">
-      <p class="kicker">{{ t.safe.kicker }}</p>
       <h2 id="safe-title">{{ t.safe.title }}</h2>
       <p class="intro">{{ t.safe.intro|md }}</p>
       <ul class="cards">
@@ -156,7 +155,7 @@
       <p class="intro">{{ t.compare.intro|md }}</p>
       <div class="table-scroll" role="region" aria-labelledby="compare-title" tabindex="0">
         <table>
-          <caption>{{ t.compare.caption }}</caption>
+          <caption><span>{{ t.compare.caption }}</span></caption>
           <thead>
             <tr><td></td>{% for tool in compare.tools %}<th scope="col"><a href="{{ tool.url }}">{{ tool.name }}</a></th>{% endfor %}</tr>
           </thead>

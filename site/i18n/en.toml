@@ -54,7 +54,6 @@ solution = [
 ]
 
 [safe]
-kicker = "What sets Brasseur apart"
 title = "Safe with what's running"
 intro = "Automatic updates are only worth it if they never get in your way. Before it touches anything, Brasseur looks at what's running on your Mac, so an upgrade never breaks the app, tool or service you're using. Among the [tools compared below](#compare), it's the only one that does this."
 

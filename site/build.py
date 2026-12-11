@@ -124,9 +124,23 @@ def command_html(cmd):
     """Une commande lisible sur mobile : coupure possible après « / », jamais dans une option."""
     words = []
     for word in cmd.split(" "):
-        word = html.escape(word).replace("/", "/<wbr>")
+        word = re.sub(r"(?<!~)/", "/<wbr>", html.escape(word))  # jamais « ~/ » seul en bout de ligne
         words.append(f'<span class="nw">{word}</span>' if word.startswith("-") else word)
     return " ".join(words)
+
+
+def french_spacing(value):
+    """Espaces insécables du français : la ponctuation haute et les guillemets ne passent
+    jamais seuls à la ligne (fine avant ? ! ;, insécable avant : et dans « »)."""
+    if isinstance(value, dict):
+        return {k: french_spacing(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [french_spacing(v) for v in value]
+    if not isinstance(value, str):
+        return value
+    value = re.sub(r" ([?!;])", "\u202f\\1", value)
+    value = re.sub(r" ([:»])", "\u00a0\\1", value)
+    return value.replace("« ", "«\u00a0")
 
 
 def plain(text):
@@ -448,6 +462,11 @@ def main():
     template = parse((SITE / "template.html").read_text())
     compare_data = tomllib.loads((SITE / "compare.toml").read_text())
     texts = {l: tomllib.loads((SITE / "i18n" / f"{l}.toml").read_text()) for l in LANGS}
+    texts["fr"] = french_spacing(texts["fr"])
+    for row in compare_data["rows"]:
+        for cell in row["cells"]:
+            if isinstance(cell, dict) and "fr" in cell:
+                cell["fr"] = french_spacing(cell["fr"])
 
     build_icons()
     for lang in LANGS:

@@ -54,7 +54,6 @@ solution = [
 ]
 
 [safe]
-kicker = "Ce qui change avec Brasseur"
 title = "Sans gêner ce qui tourne"
 intro = "Une mise à jour automatique n'a d'intérêt que si elle ne vous dérange jamais. Avant de toucher à quoi que ce soit, Brasseur regarde ce qui tourne sur le Mac : une mise à jour ne casse jamais l'app, l'outil ou le service que vous utilisez. Parmi les [outils comparés plus bas](#compare), c'est le seul à le faire."
 
