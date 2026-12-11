@@ -5,8 +5,9 @@
     python3 site/build.py              # version lue sur la dernière release GitHub
     python3 site/build.py --serve      # puis sert site/dist sur http://localhost:8000
 
-Le texte vit dans site/i18n/<langue>.toml, la mise en page dans site/template.html et
-site/style.css, le tableau de comparaison dans site/compare.toml. Les images viennent de
+Le texte vit dans site/i18n/<langue>.toml et les guides dans site/guides/<langue>/*.md,
+la mise en page dans site/templates/*.html et site/style.css, le tableau de comparaison
+dans site/compare.toml. Les images viennent de
 docs/images/ (français) et docs/images/en/ (anglais). Aucune version n'est écrite dans
 les sources : elle est lue au moment de la génération (gh, sinon l'API GitHub).
 """
@@ -26,6 +27,7 @@ import shutil
 import subprocess
 import sys
 import tomllib
+import unicodedata
 import urllib.request
 from pathlib import Path
 
@@ -35,6 +37,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 OUT = SITE / "dist"
 IMAGES = ROOT / "docs" / "images"
+TEMPLATES = SITE / "templates"
+GUIDES = SITE / "guides"
 
 DOMAIN = "brasseur.0xdba.dev"
 BASE_URL = f"https://{DOMAIN}"
@@ -45,6 +49,21 @@ REPO_URL = f"https://github.com/{REPO}"
 LANGS = {
     "en": {"path": "/", "images": IMAGES / "en"},
     "fr": {"path": "/fr/", "images": IMAGES},
+}
+
+# Les pages fixes et leur adresse dans chaque langue. Un guide est servi sous
+# <guides>/<slug>/, avec le slug écrit dans son en-tête.
+PATHS = {
+    "home": {"en": "/", "fr": "/fr/"},
+    "compare": {"en": "/compare/", "fr": "/fr/comparatif/"},
+    "guides": {"en": "/guides/", "fr": "/fr/guides/"},
+}
+
+MONTHS = {
+    "en": ["January", "February", "March", "April", "May", "June", "July", "August",
+           "September", "October", "November", "December"],
+    "fr": ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
+           "septembre", "octobre", "novembre", "décembre"],
 }
 
 # Largeurs générées pour chaque image (jamais plus que l'original).
@@ -90,7 +109,7 @@ def latest_release():
 
 # --- Gabarit --------------------------------------------------------------------------
 # Un tout petit moteur : {{ a.b }} (échappé), {{ a.b|md }} (échappé + `code`, **gras**,
-# [lien](url)), {{ a.b|raw }}, {% for x in a.b %}…{% endfor %}, {% if a.b %}…{% endif %}.
+# [lien](url)), {{ a.b|raw }}, {% for x in a.b %}…{% endfor %}, {% if a.b %}…{% endif %} (clé absente : faux).
 
 TOKEN = re.compile(r"{%\s*(.+?)\s*%}|{{\s*([\w.]+)(?:\|(\w+))?\s*}}")
 
@@ -138,9 +157,53 @@ def french_spacing(value):
         return [french_spacing(v) for v in value]
     if not isinstance(value, str):
         return value
-    value = re.sub(r" ([?!;])", "\u202f\\1", value)
-    value = re.sub(r" ([:»])", "\u00a0\\1", value)
-    return value.replace("« ", "«\u00a0")
+    # Le code et l'adresse des liens restent tels quels.
+    parts = re.split(r"(```.*?```|`[^`\n]*`|\]\([^)]*\))", value, flags=re.S)
+    for i in range(0, len(parts), 2):
+        part = re.sub(r" ([?!;])", "\u202f\\1", parts[i])
+        part = re.sub(r" ([:»])", "\u00a0\\1", part)
+        parts[i] = part.replace("« ", "«\u00a0")
+    return "".join(parts)
+
+
+def slugify(text):
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def code_block(code, t):
+    """Un bloc de commandes des guides, avec son bouton Copier."""
+    esc = html.escape(code)
+    c = {k: html.escape(v) for k, v in t["copy"].items()}
+    return (f'<div class="cmd cmd-block"><pre><code>{esc}</code></pre>'
+            f'<button type="button" data-copy="{esc}" data-done="{c["done"]}" data-fail="{c["fail"]}" '
+            f'aria-live="polite" hidden>{c["label"]}</button></div>')
+
+
+def block_md(text, t):
+    """Le Markdown des guides : titres ## et ###, paragraphes, listes « - » et « 1. »,
+    blocs de commandes entre ```. Une ligne par élément de liste."""
+    out = []
+    for chunk in re.split(r"(```.*?```)", text, flags=re.S):
+        if chunk.startswith("```"):
+            out.append(code_block(chunk[3:-3].split("\n", 1)[1].rstrip("\n"), t))
+            continue
+        for block in re.split(r"\n\s*\n", chunk.strip()):
+            lines = block.splitlines()
+            heading = re.fullmatch(r"(#{2,3}) (.+)", block)
+            if not lines:
+                continue
+            if heading:
+                n, title = len(heading.group(1)), heading.group(2)
+                out.append(f'<h{n} id="{slugify(plain(title))}">{inline_md(title)}</h{n}>')
+            elif all(line.startswith("- ") for line in lines):
+                out.append("<ul>" + "".join(f"<li>{inline_md(line[2:])}</li>" for line in lines) + "</ul>")
+            elif all(re.match(r"\d+\. ", line) for line in lines):
+                out.append("<ol>" + "".join(f"<li>{inline_md(line.split(' ', 1)[1])}</li>"
+                                            for line in lines) + "</ol>")
+            else:
+                out.append(f"<p>{inline_md(' '.join(lines))}</p>")
+    return "\n".join(out)
 
 
 def plain(text):
@@ -196,7 +259,11 @@ def render(nodes, ctx):
             for item in lookup(ctx, path):
                 out.append(render(n[2], {**ctx, name: item}))
         elif n[0] == "if":
-            if lookup(ctx, n[1][0]):
+            try:
+                shown = lookup(ctx, n[1][0])
+            except KeyError:  # une clé absente vaut « faux »
+                shown = False
+            if shown:
                 out.append(render(n[2], ctx))
     return "".join(out)
 
@@ -315,16 +382,57 @@ def comparison(lang, t, data):
     return {"tools": data["tools"], "rows": rows}
 
 
-def build_page(lang, texts, ctx_common, template, compare_data):
-    t = texts[lang]
-    info = LANGS[lang]
-    url = BASE_URL + info["path"]
-    pics = build_images(lang, info["images"], t)
-    faq = t["faq"]["items"]
-    other = next(l for l in LANGS if l != lang)
+def load_guides():
+    """Les guides : site/guides/<langue>/<nom>.md, un en-tête TOML entre deux lignes +++,
+    puis le texte. Un même guide porte le même nom de fichier dans chaque langue."""
+    guides = {}
+    for lang in LANGS:
+        for f in sorted((GUIDES / lang).glob("*.md")):
+            _, head, body = f.read_text().split("+++\n", 2)
+            meta = {**tomllib.loads(head), "body": body.strip()}
+            if lang == "fr":
+                meta = french_spacing(meta)
+            meta["path"] = f"{PATHS['guides'][lang]}{meta['slug']}/"
+            guides.setdefault(f.stem, {})[lang] = meta
+    for name, by_lang in guides.items():
+        if set(by_lang) != set(LANGS):
+            sys.exit(f"Le guide {name} n'existe pas dans toutes les langues.")
+    return dict(sorted(guides.items(), key=lambda kv: kv[1]["en"]["order"]))
 
-    rel = ctx_common["release"]
-    app = {
+
+def long_date(d, lang):
+    month = MONTHS[lang][d.month - 1]
+    return f"{month} {d.day}, {d.year}" if lang == "en" else f"{d.day} {month} {d.year}"
+
+
+def breadcrumb_ld(crumbs):
+    return {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": c["name"],
+                             "item": BASE_URL + c["path"]} for i, c in enumerate(crumbs)],
+    }
+
+
+def article_ld(kind, headline, description, url, lang, published, updated):
+    return {
+        "@context": "https://schema.org",
+        "@type": kind,
+        "headline": headline,
+        "description": description,
+        "url": url,
+        "mainEntityOfPage": url,
+        "inLanguage": lang,
+        "datePublished": published.isoformat(),
+        "dateModified": updated.isoformat(),
+        "image": f"{BASE_URL}/img/og-{lang}.jpg",
+        "author": {"@type": "Person", "name": "Dorian Bayart", "url": "https://github.com/dorianbayart"},
+        "about": {"@type": "SoftwareApplication", "name": "Brasseur", "url": BASE_URL + PATHS["home"][lang]},
+    }
+
+
+def app_ld(lang, t, url, release):
+    return {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "Brasseur",
@@ -333,12 +441,12 @@ def build_page(lang, texts, ctx_common, template, compare_data):
         "inLanguage": lang,
         "applicationCategory": "DeveloperApplication",
         "applicationSubCategory": t["meta"]["subcategory"],
-        "operatingSystem": "macOS 15 or later (Apple silicon)",
+        "operatingSystem": t["meta"]["os"],
         "softwareRequirements": "Homebrew",
-        "softwareVersion": rel["version"],
-        "downloadUrl": rel["zip"],
+        "softwareVersion": release["version"],
+        "downloadUrl": release["zip"],
         "installUrl": url + "#install",
-        "releaseNotes": rel["url"],
+        "releaseNotes": release["url"],
         "license": "https://www.gnu.org/licenses/agpl-3.0.html",
         "isAccessibleForFree": True,
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
@@ -347,34 +455,136 @@ def build_page(lang, texts, ctx_common, template, compare_data):
         "author": {"@type": "Person", "name": "Dorian Bayart", "url": "https://github.com/dorianbayart"},
         "sameAs": [REPO_URL],
     }
-    faq_ld = {
-        "@context": "https://schema.org",
-        "@type": "FAQPage",
-        "inLanguage": lang,
-        "mainEntity": [
-            {"@type": "Question", "name": plain(i["q"]),
-             "acceptedAnswer": {"@type": "Answer", "text": " ".join(plain(p) for p in i["a"])}}
-            for i in faq
-        ],
-    }
 
-    ctx = {
-        **ctx_common,
-        "t": t,
-        "lang": lang,
-        "url": url,
-        "og_image": f"{BASE_URL}/img/og-{lang}.jpg",
-        "alternates": [{"lang": l, "url": BASE_URL + LANGS[l]["path"]} for l in LANGS],
-        "other": {"lang": other, "path": LANGS[other]["path"], "label": texts[other]["language_name"]},
-        "pic": pics,
-        "compare": comparison(lang, t, compare_data),
-        "jsonld_app": jsonld(app),
-        "jsonld_faq": jsonld(faq_ld),
-    }
-    page = render(template, ctx)
-    dest = OUT / info["path"].strip("/") / "index.html"
+
+def write_page(path, text):
+    dest = OUT / path.strip("/") / "index.html"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(page)
+    dest.write_text(text)
+
+
+def build_pages(texts, guides, compare_data, ctx_common, tpl):
+    """Toutes les pages, dans chaque langue. Renvoie, pour le sitemap, les adresses de
+    chaque page dans chaque langue et sa date de dernière modification."""
+    release = ctx_common["release"]
+    site_date = datetime.date.fromisoformat(last_change())
+    sitemap = [
+        (PATHS["home"], site_date),
+        (PATHS["compare"], texts["en"]["compare_page"]["updated"]),
+        (PATHS["guides"], max(g["en"]["updated"] for g in guides.values())),
+    ] + [({l: g[l]["path"] for l in LANGS}, g["en"]["updated"]) for g in guides.values()]
+
+    for lang in LANGS:
+        t = texts[lang]
+        other = next(l for l in LANGS if l != lang)
+        links = {k: PATHS[k][lang] for k in PATHS}
+        cp, gp = t["compare_page"], t["guides_page"]
+        guide_list = [{**g[lang], "id": name, "url": g[lang]["path"]} for name, g in guides.items()]
+        learn = [{"url": g["url"], "name": g["short"]} for g in guide_list]
+        learn.append({"url": links["compare"], "name": cp["short"]})
+        base = {
+            **ctx_common,
+            "t": t,
+            "lang": lang,
+            "home": links["home"],
+            "links": links,
+            "footer_guides": learn,
+            "og_image": f"{BASE_URL}/img/og-{lang}.jpg",
+            "compare": comparison(lang, t, compare_data),
+            "cp": cp,
+            "gp": gp,
+        }
+        base["cta"] = render(tpl["cta"], base)
+        home_crumb = {"name": "Brasseur", "path": links["home"]}
+        guides_crumb = {"name": gp["short"], "path": links["guides"]}
+
+        def page(paths, body, title, description, *, og_title=None, og_description=None,
+                 og_type="article", crumbs=(), lds=(), current=None):
+            url = BASE_URL + paths[lang]
+            nav = [
+                {"href": links["home"] + "#features", "label": t["nav"]["features"]},
+                {"href": links["compare"], "label": t["nav"]["compare"], "current": current == "compare"},
+                {"href": links["guides"], "label": t["nav"]["guides"], "current": current == "guides"},
+                {"href": links["home"] + "#faq", "label": t["nav"]["faq"]},
+                {"href": links["home"] + "#install", "label": t["nav"]["install"]},
+            ]
+            lds = list(lds) + ([breadcrumb_ld(crumbs)] if crumbs else [])
+            ctx = {
+                **base,
+                "body": body,
+                "nav": nav,
+                "other": {"lang": other, "path": paths[other], "label": texts[other]["language_name"]},
+                "page": {
+                    "title": title,
+                    "description": description,
+                    "url": url,
+                    "og_title": og_title or title,
+                    "og_description": og_description or description,
+                    "og_type": og_type,
+                    "alternates": [{"lang": l, "url": BASE_URL + paths[l]} for l in LANGS],
+                    "x_default": BASE_URL + paths["en"],
+                    "crumbs": [{"name": c["name"], "url": c["path"] if i < len(crumbs) - 1 else "",
+                                "here": i == len(crumbs) - 1} for i, c in enumerate(crumbs)],
+                    "jsonld": [jsonld(x) for x in lds],
+                },
+            }
+            write_page(paths[lang], render(tpl["layout"], ctx))
+
+        # Accueil
+        url = BASE_URL + links["home"]
+        faq = []
+        for item in t["faq"]["items"]:
+            item = dict(item)
+            if "guide" in item:
+                g = guides[item["guide"]][lang]
+                item["more"] = {"url": g["path"], "name": g["h1"]}
+            faq.append(item)
+        faq_ld = {
+            "@context": "https://schema.org",
+            "@type": "FAQPage",
+            "inLanguage": lang,
+            "mainEntity": [
+                {"@type": "Question", "name": plain(i["q"]),
+                 "acceptedAnswer": {"@type": "Answer", "text": " ".join(plain(p) for p in i["a"])}}
+                for i in faq
+            ],
+        }
+        website_ld = {"@context": "https://schema.org", "@type": "WebSite", "name": "Brasseur",
+                      "url": url, "inLanguage": lang}
+        body = render(tpl["home"], {**base, "pic": build_images(lang, LANGS[lang]["images"], t), "faq": faq,
+                                    "table": render(tpl["table"], base)})
+        page(PATHS["home"], body, t["meta"]["title"], t["meta"]["description"],
+             og_title=t["meta"]["og_title"], og_description=t["meta"]["og_description"], og_type="website",
+             lds=[website_ld, app_ld(lang, t, url, release), faq_ld])
+
+        # Comparatif
+        crumbs = [home_crumb, {"name": cp["short"], "path": links["compare"]}]
+        body = render(tpl["compare"], {**base, "table": render(tpl["table"], base)})
+        page(PATHS["compare"], body, cp["title"], cp["description"], crumbs=crumbs, current="compare",
+             lds=[article_ld("Article", cp["h1"], cp["description"], BASE_URL + links["compare"], lang,
+                             cp["published"], cp["updated"])])
+
+        # Index des guides
+        body = render(tpl["guides"], {**base, "guides": guide_list})
+        page(PATHS["guides"], body, gp["title"], gp["description"], crumbs=[home_crumb, guides_crumb],
+             current="guides", og_type="website",
+             lds=[{"@context": "https://schema.org", "@type": "CollectionPage", "name": gp["h1"],
+                   "description": gp["description"], "url": BASE_URL + links["guides"], "inLanguage": lang,
+                   "hasPart": [{"@type": "TechArticle", "headline": g["h1"], "url": BASE_URL + g["url"]}
+                               for g in guide_list]}])
+
+        # Guides
+        for g in guide_list:
+            view = {**g, "html": block_md(g["body"], t), "updated_label": long_date(g["updated"], lang)}
+            related = [{"url": r["url"], "name": r["h1"]} for r in guide_list if r["id"] != g["id"]]
+            related.append({"url": links["compare"], "name": cp["h1"]})
+            body = render(tpl["guide"], {**base, "g": view, "related": related})
+            paths = {l: guides[g["id"]][l]["path"] for l in LANGS}
+            page(paths, body, g["title"], g["description"],
+                 crumbs=[home_crumb, guides_crumb, {"name": g["short"], "path": g["url"]}],
+                 lds=[article_ld("TechArticle", g["h1"], g["description"], BASE_URL + g["url"], lang,
+                                 g["published"], g["updated"])])
+    return sitemap
 
 
 def build_404(ctx_common, texts):
@@ -415,20 +625,21 @@ def last_change():
     return datetime.date.today().isoformat()
 
 
-def build_sitemap():
-    lastmod = last_change()
-    alts = "".join(f'\n    <xhtml:link rel="alternate" hreflang="{l}" href="{BASE_URL}{LANGS[l]["path"]}"/>'
-                   for l in LANGS)
-    alts += f'\n    <xhtml:link rel="alternate" hreflang="x-default" href="{BASE_URL}/"/>'
-    urls = "".join(f"""
+def build_sitemap(pages):
+    urls = []
+    for paths, lastmod in pages:
+        alts = "".join(f'\n    <xhtml:link rel="alternate" hreflang="{l}" href="{BASE_URL}{paths[l]}"/>'
+                       for l in LANGS)
+        alts += f'\n    <xhtml:link rel="alternate" hreflang="x-default" href="{BASE_URL}{paths["en"]}"/>'
+        urls += [f"""
   <url>
-    <loc>{BASE_URL}{LANGS[l]["path"]}</loc>
-    <lastmod>{lastmod}</lastmod>{alts}
-  </url>""" for l in LANGS)
+    <loc>{BASE_URL}{paths[l]}</loc>
+    <lastmod>{lastmod.isoformat()}</lastmod>{alts}
+  </url>""" for l in LANGS]
     (OUT / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
-        f'xmlns:xhtml="http://www.w3.org/1999/xhtml">{urls}\n</urlset>\n')
+        f'xmlns:xhtml="http://www.w3.org/1999/xhtml">{"".join(urls)}\n</urlset>\n')
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {BASE_URL}/sitemap.xml\n")
 
 
@@ -459,7 +670,7 @@ def main():
         "year": datetime.date.today().year,
         "cmd": {k: {"text": v, "html": command_html(v)} for k, v in COMMANDS.items()},
     }
-    template = parse((SITE / "template.html").read_text())
+    tpl = {f.stem: parse(f.read_text()) for f in TEMPLATES.glob("*.html")}
     compare_data = tomllib.loads((SITE / "compare.toml").read_text())
     texts = {l: tomllib.loads((SITE / "i18n" / f"{l}.toml").read_text()) for l in LANGS}
     texts["fr"] = french_spacing(texts["fr"])
@@ -467,12 +678,12 @@ def main():
         for cell in row["cells"]:
             if isinstance(cell, dict) and "fr" in cell:
                 cell["fr"] = french_spacing(cell["fr"])
+    guides = load_guides()
 
     build_icons()
-    for lang in LANGS:
-        build_page(lang, texts, ctx_common, template, compare_data)
+    pages = build_pages(texts, guides, compare_data, ctx_common, tpl)
     build_404(ctx_common, texts)
-    build_sitemap()
+    build_sitemap(pages)
     (OUT / "CNAME").write_text(DOMAIN + "\n")
 
     total = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())

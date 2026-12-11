@@ -1,0 +1,9 @@
+<aside class="cta" aria-labelledby="cta-title">
+  <h2 id="cta-title">{{ t.cta.title }}</h2>
+  <p>{{ t.cta.text|md }}</p>
+  <div class="cmd">
+    <code>{{ cmd.install.html|raw }}</code>
+    <button type="button" data-copy="{{ cmd.install.text }}" data-done="{{ t.copy.done }}" data-fail="{{ t.copy.fail }}" aria-live="polite" hidden>{{ t.copy.label }}</button>
+  </div>
+  <p class="more"><a href="{{ home }}">{{ t.cta.link }}</a></p>
+</aside>

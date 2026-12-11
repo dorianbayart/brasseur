@@ -1,0 +1,15 @@
+<div class="table-scroll" role="region" aria-label="{{ t.compare.table }}" tabindex="0">
+  <table>
+    <caption><span>{{ t.compare.caption }}</span></caption>
+    <thead>
+      <tr><td></td>{% for tool in compare.tools %}<th scope="col"><a href="{{ tool.url }}">{{ tool.name }}</a></th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+      {% for row in compare.rows %}<tr>
+        <th scope="row">{{ row.label|md }}</th>
+        {% for c in row.cells %}<td class="v-{{ c.kind }}">{% if c.label %}<span class="mark" aria-hidden="true"></span><span class="sr">{{ c.label }}</span>{% endif %}{% if c.text %}<span class="note">{{ c.text|md }}</span>{% endif %}</td>{% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

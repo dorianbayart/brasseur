@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{ csp }}">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ page.title }}</title>
+<meta name="description" content="{{ page.description }}">
+<link rel="canonical" href="{{ page.url }}">
+{% for a in page.alternates %}<link rel="alternate" hreflang="{{ a.lang }}" href="{{ a.url }}">
+{% endfor %}<link rel="alternate" hreflang="x-default" href="{{ page.x_default }}">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f3ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161412" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="{{ page.og_type }}">
+<meta property="og:site_name" content="Brasseur">
+<meta property="og:title" content="{{ page.og_title }}">
+<meta property="og:description" content="{{ page.og_description }}">
+<meta property="og:url" content="{{ page.url }}">
+<meta property="og:locale" content="{{ t.meta.locale }}">
+<meta property="og:locale:alternate" content="{{ t.meta.locale_other }}">
+<meta property="og:image" content="{{ og_image }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{ t.alt.og }}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ page.og_title }}">
+<meta name="twitter:description" content="{{ page.og_description }}">
+<meta name="twitter:image" content="{{ og_image }}">
+<meta name="twitter:image:alt" content="{{ t.alt.og }}">
+<style>{{ style|raw }}</style>
+{% for j in page.jsonld %}<script type="application/ld+json">{{ j|raw }}</script>
+{% endfor %}</head>
+<body>
+<a class="skip" href="#main">{{ t.nav.skip }}</a>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="{{ home }}" aria-label="{{ t.nav.home }}">
+      <img src="/img/icon-40.webp" srcset="/img/icon-80.webp 2x" width="40" height="40" alt="">
+      <span>Brasseur</span>
+    </a>
+    <nav aria-label="{{ t.nav.label }}">
+      <ul>
+        {% for n in nav %}<li class="nav-section"><a href="{{ n.href }}"{% if n.current %} aria-current="page"{% endif %}>{{ n.label }}</a></li>
+        {% endfor %}<li><a href="{{ other.path }}" hreflang="{{ other.lang }}" lang="{{ other.lang }}">{{ other.label }}</a></li>
+        <li><a href="{{ repo_url }}">GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+{% if page.crumbs %}<nav class="crumbs wrap" aria-label="{{ t.nav.crumbs }}">
+  <ol>
+    {% for c in page.crumbs %}<li>{% if c.url %}<a href="{{ c.url }}">{{ c.name }}</a>{% endif %}{% if c.here %}<span aria-current="page">{{ c.name }}</span>{% endif %}</li>
+    {% endfor %}
+  </ol>
+</nav>
+{% endif %}{{ body|raw }}
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <div>
+      <p class="footer-brand"><img src="/img/icon-40.webp" srcset="/img/icon-80.webp 2x" width="24" height="24" alt="" loading="lazy"> Brasseur</p>
+      <p>{{ t.footer.tagline }}</p>
+    </div>
+    <div>
+      <p class="footer-title">{{ t.footer.learn }}</p>
+      <ul class="footer-links">
+        {% for g in footer_guides %}<li><a href="{{ g.url }}">{{ g.name }}</a></li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div>
+      <p class="footer-title">{{ t.footer.project }}</p>
+      <ul class="footer-links">
+        <li><a href="{{ repo_url }}">{{ t.footer.github }}</a></li>
+        <li><a href="{{ release.url }}">{{ t.footer.release }} {{ release.version }}</a></li>
+        <li><a href="mailto:brasseur@0xdba.dev">brasseur@0xdba.dev</a></li>
+        <li><a href="{{ other.path }}" hreflang="{{ other.lang }}" lang="{{ other.lang }}">{{ other.label }}</a></li>
+      </ul>
+    </div>
+    <div>
+      <p class="footer-title">{{ t.footer.sponsor }}</p>
+      <ul class="footer-links">
+        <li><a href="https://github.com/sponsors/dorianbayart">GitHub Sponsors</a></li>
+        <li><a href="https://ko-fi.com/0xdba">Ko-fi</a></li>
+        <li><a href="https://liberapay.com/0xdba">Liberapay</a></li>
+      </ul>
+    </div>
+    <p class="legal">{{ t.footer.license|md }}<br>{{ t.footer.not_affiliated }}</p>
+  </div>
+</footer>
+<script>{{ script|raw }}</script>
+</body>
+</html>

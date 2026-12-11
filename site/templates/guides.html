@@ -1,0 +1,18 @@
+<div class="page">
+  <header class="wrap page-head">
+    <h1 id="title">{{ gp.h1 }}</h1>
+    <p class="lead">{{ gp.lead|md }}</p>
+  </header>
+  <div class="wrap prose">
+    <ul class="guide-list">
+      {% for g in guides %}<li>
+        <h2><a href="{{ g.url }}">{{ g.h1 }}</a></h2>
+        <p>{{ g.summary|md }}</p>
+      </li>
+      {% endfor %}<li>
+        <h2><a href="{{ links.compare }}">{{ cp.h1 }}</a></h2>
+        <p>{{ cp.summary|md }}</p>
+      </li>
+    </ul>
+  </div>
+</div>

@@ -1,0 +1,18 @@
+<article class="page" aria-labelledby="title">
+  <header class="wrap page-head">
+    <h1 id="title">{{ g.h1 }}</h1>
+    <p class="lead">{{ g.summary|md }}</p>
+    <p class="dates">{{ t.guides.updated }} <time datetime="{{ g.updated }}">{{ g.updated_label }}</time></p>
+  </header>
+  <div class="wrap prose">
+    {{ g.html|raw }}
+    {{ cta|raw }}
+    <nav class="related" aria-labelledby="related-title">
+      <h2 id="related-title">{{ t.guides.related }}</h2>
+      <ul>
+        {% for r in related %}<li><a href="{{ r.url }}">{{ r.name }}</a></li>
+        {% endfor %}
+      </ul>
+    </nav>
+  </div>
+</article>

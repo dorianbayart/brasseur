@@ -1,0 +1,49 @@
++++
+order = 1
+slug = "update-homebrew-automatically"
+short = "Update Homebrew automatically"
+title = "How to update Homebrew automatically on a Mac"
+h1 = "How to update Homebrew automatically on a Mac"
+description = "Homebrew never upgrades your packages on its own. How to keep every app, formula and cask up to date automatically, without breaking what's running."
+summary = "Homebrew never upgrades anything on its own. How to keep every package up to date without thinking about it, and without breaking what's running."
+published = 2026-12-11
+updated = 2026-12-11
++++
+## What Homebrew does on its own
+
+Homebrew runs `brew update` before some commands, like `brew install` or `brew upgrade`, when the last update is more than 24 hours old. But it never upgrades a package by itself: until you run `brew upgrade`, your apps and formulae stay on their old version.
+
+To catch up by hand:
+
+```sh
+brew update
+brew upgrade
+```
+
+## The simple way: Brasseur
+
+Brasseur is a free menu bar app that does it for you. It checks for new versions in the background, from every hour to once a day, and upgrades each package as soon as it safely can.
+
+```sh
+brew install dorianbayart/tap/brasseur
+```
+
+Open it once and turn on **Launch at login** in its settings. That's it. From then on:
+
+- It upgrades formulae and casks, including apps that update themselves (`--greedy`).
+- It waits until an app or a command-line tool is no longer in use.
+- It restarts a `brew services` service after its upgrade.
+- It runs `brew cleanup` every 7 days, and updates itself.
+
+It needs macOS 15 or later on an Apple silicon Mac.
+
+## Why a scheduled brew upgrade isn't enough
+
+A cron job, a launchd script or a tool like homebrew-autoupdate runs `brew upgrade` on a schedule, without checking what's running. That's where things break:
+
+- **Open apps:** Homebrew quits a running app to upgrade it, then reopens it, even in the middle of your work.
+- **Services:** an upgraded service keeps running the old version until it's restarted. See [how to restart brew services](/guides/restart-brew-services-after-upgrade/).
+- **Apps that update themselves** (Chrome, Slack, VS Code…): a plain `brew upgrade` may skip some of them. See [`brew upgrade --greedy`](/guides/brew-upgrade-greedy/).
+- **The administrator password:** some casks ask for it, right in the middle of a background run.
+
+Brasseur handles each of these: it waits for apps and tools to be closed, restarts services, includes every app, and only asks for the password when you click.

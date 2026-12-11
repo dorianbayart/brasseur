@@ -1,0 +1,30 @@
+<article class="page" aria-labelledby="title">
+  <header class="wrap page-head">
+    <h1 id="title">{{ cp.h1 }}</h1>
+    <p class="lead">{{ cp.lead|md }}</p>
+  </header>
+  <div class="wrap">
+    {{ table|raw }}
+  </div>
+  <div class="wrap prose">
+    {% for s in cp.tools %}<section aria-labelledby="{{ s.id }}">
+      <h2 id="{{ s.id }}">{{ s.title }}</h2>
+      {% for p in s.text %}<p>{{ p|md }}</p>
+      {% endfor %}<div class="versus">
+        <div>
+          <h3>{{ s.them_title }}</h3>
+          <ul>{% for i in s.them %}<li>{{ i|md }}</li>{% endfor %}</ul>
+        </div>
+        <div>
+          <h3>{{ s.us_title }}</h3>
+          <ul>{% for i in s.us %}<li>{{ i|md }}</li>{% endfor %}</ul>
+        </div>
+      </div>
+    </section>
+    {% endfor %}<section aria-labelledby="choose">
+      <h2 id="choose">{{ cp.choose_title }}</h2>
+      <ul>{% for i in cp.choose %}<li>{{ i|md }}</li>{% endfor %}</ul>
+    </section>
+    {{ cta|raw }}
+  </div>
+</article>
