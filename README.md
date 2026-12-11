@@ -1,198 +1,299 @@
 <p align="center">
-  <img src="docs/images/icon.png" width="128" height="128" alt="Icône de Brasseur">
+  <img src="docs/images/icon.png" width="128" height="128" alt="Brasseur app icon">
 </p>
 
 <h1 align="center">Brasseur</h1>
 
-<p align="center"><a href="README.en.md">English</a></p>
+<p align="center">English · <a href="README.fr.md">Français</a></p>
 
 <p align="center">
-  <strong>Homebrew en pilote automatique</strong><br>
-  Homebrew gère vos paquets, Brasseur gère Homebrew. Cette app de la barre des menus garde
-  tout à jour à votre place, sans une ligne de commande.
+  <strong>Homebrew on autopilot</strong><br>
+  A free, open-source menu bar app for macOS that keeps your Homebrew apps, formulae and
+  casks up to date automatically. Set it and forget it: Homebrew manages your packages,
+  Brasseur manages Homebrew.
 </p>
 
 <p align="center">
-  <a href="https://github.com/dorianbayart/brasseur/releases/latest"><img alt="Télécharger" src="https://img.shields.io/github/v/release/dorianbayart/brasseur?label=t%C3%A9l%C3%A9charger&color=DB7319"></a>
-  <img alt="macOS 15 ou plus" src="https://img.shields.io/badge/macOS-15%2B-555">
+  <a href="https://github.com/dorianbayart/brasseur/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/github/v/release/dorianbayart/brasseur?label=download&color=DB7319"></a>
+  <img alt="macOS 15 or later" src="https://img.shields.io/badge/macOS-15%2B-555">
   <img alt="Apple silicon" src="https://img.shields.io/badge/Apple%20silicon-arm64-555">
-  <a href="LICENSE"><img alt="Licence AGPL-3.0" src="https://img.shields.io/badge/licence-AGPL--3.0-blue"></a>
+  <a href="LICENSE"><img alt="AGPL-3.0 license" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
+  <a href="https://github.com/sponsors/dorianbayart"><img alt="Sponsor Brasseur on GitHub" src="https://img.shields.io/badge/sponsor-%E2%99%A5-EA4AAA?logo=githubsponsors&logoColor=white"></a>
 </p>
 
 <p align="center">
-  <img src="docs/images/hero.jpg" alt="Brasseur, Homebrew en pilote automatique : la fenêtre des mises à jour et le menu de la barre des menus">
+  <img src="docs/images/en/hero.jpg" alt="Brasseur, Homebrew on autopilot: the Homebrew updates window and the macOS menu bar menu">
 </p>
 
 ```sh
 brew install dorianbayart/tap/brasseur
 ```
 
-## Pourquoi Brasseur
+## Why Brasseur
 
-Avec Homebrew, chaque mise à jour se fait à la main, dans le terminal. Il faut savoir
-que `brew update` ne met rien à jour, que les apps se mettent à jour avec `--cask`, et
-que certaines n'apparaissent qu'avec `--greedy`. Après la mise à jour d'un service, il
-faut encore le redémarrer avec `brew services restart` : une commande de plus à
-connaître et à taper. Et il faut penser à faire tout ça régulièrement. Résultat : on
-oublie, et les paquets prennent du retard.
+With Homebrew, every update is done by hand, in the terminal. You have to know that
+`brew update` doesn't actually update anything, that apps are upgraded with `--cask`, and
+that some of them only show up with `--greedy`. After a service is upgraded, you still
+have to restart it with `brew services restart`: one more command to remember and type.
+And you have to remember to do all of this regularly. So you forget, and your packages
+fall behind.
 
-Avec Brasseur, on installe l'app et c'est tout. Elle vérifie les nouvelles versions,
-installe les mises à jour toute seule, en fond, et fait le ménage de temps en temps.
-Elle se met même à jour elle-même. Rien à taper, rien à retenir.
+With Brasseur, you set it and forget it. It starts when you log in and works quietly from
+the menu bar: it checks for new versions, installs each update as soon as it safely can,
+without getting in the way of your open apps or your services, and cleans up from time to
+time. It even updates itself. Nothing to type, nothing to remember: everything stays up to
+date, all the time.
 
-Elle fait aussi attention à ce qui tourne sur le Mac :
+It also pays attention to what's running on your Mac:
 
-- une app ouverte est fermée proprement, mise à jour, puis relancée ;
-- un programme en cours d'utilisation n'est pas mis à jour sous vos pieds ;
-- un service brew mis à jour est redémarré.
+- an open app is quit cleanly, updated, then relaunched;
+- a program that's in use is never updated while you're using it;
+- an upgraded brew service is restarted.
 
-## Mises à jour
+*Brasseur* is French for *brewer*.
 
-<img src="docs/images/updates.png" alt="Liste des mises à jour disponibles">
+## Features
 
-Les apps d'abord, puis les formules, puis les dépendances. On met à jour un paquet, la
-sélection, tout, ou **tout sauf les paquets utilisés**. Chaque paquet porte des
-pastilles qui disent son état : `utilisé`, `service`, `admin`, `épinglé`, `ignoré`,
-`obsolète`…
+### Automatic Homebrew updates
 
-Un paquet est « utilisé » si l'un de ses exécutables tourne (chemin réel sous
-`Cellar/`, `Caskroom/` ou dans son `.app`) ou si son service brew est démarré.
+- **Background checks**: `brew update` and `brew outdated` run on their own, from every hour
+  to once a day.
+- **Automatic upgrades**: formulae and casks upgrade themselves in the background, with no
+  terminal and no command to type.
+- **Every app included**: apps that usually update themselves (Chrome, Slack, VS Code…) are
+  upgraded too, while a plain `brew upgrade` leaves them out (`--greedy`).
+- **Taps included**: `brew update` refreshes every tap, and packages from third-party taps
+  (`brew tap`) are upgraded like the others.
+- **Upgraded services restarted**: a `brew services` service is restarted after its
+  upgrade.
+- **Regular cleanup**: `brew cleanup` every 7 days, in the background.
+- **Notifications**: the menu bar icon shows how many updates are pending, with an
+  optional badge on the Dock icon and a notification when new versions come out.
+- **Self-updating**: installed with Homebrew, Brasseur keeps itself up to date too.
 
-## Dans la barre des menus
+### Safe with what's running
 
-<img src="docs/images/menu.png" width="440" align="right" alt="Menu de Brasseur dans la barre des menus">
+- **Open apps**: automatic upgrades wait until an app is closed. When you click "Upgrade
+  All", open apps are quit cleanly, upgraded, then relaunched. Or left alone, if you
+  prefer.
+- **Programs in use**: a command-line tool or a service is never upgraded while it's
+  running. "Upgrade All Except Packages in Use" takes care of everything else in
+  one click.
+- **Administrator password**: apps installed from a `.pkg` are never upgraded
+  automatically. The password is asked for when you click, then forgotten once the
+  operation is done.
+- **Pinned and ignored packages**: packages pinned with `brew pin`, or ignored with a
+  right-click, are left out of bulk upgrades.
 
-L'icône affiche le nombre de mises à jour en attente.
+### A complete Homebrew GUI
 
-- **Un clic** ouvre le menu : la liste des mises à jour, « Tout mettre à jour »,
-  « Rechercher des mises à jour », les réglages.
-- **Un double-clic** ouvre la fenêtre.
+- **Updates**: apps, formulae and dependencies, with badges that show each package's state.
+  Upgrade one package, the selection, or everything.
+- **Installed packages**: version, size, location and what's using it. Filter by apps,
+  formulae or packages in use, and uninstall (with an optional `--zap` for casks).
+- **Search and install**: search Homebrew formulae and casks by name and description, then
+  install in one click.
+- **Deprecated packages**: when a package is deprecated or disabled in Homebrew, Brasseur
+  explains why and what Homebrew suggests instead.
+- **Maintenance**: `brew cleanup`, `brew autoremove` and `brew doctor` from the Brew menu.
+- **Log**: the live output of every brew command. When something fails, a banner takes
+  you to the log.
+- **One operation at a time**: everything that changes brew goes through a queue. "Stop"
+  (⌘.) interrupts the current operation and empties the queue.
 
-En option : badge sur l'icône du Dock et notification quand de nouvelles versions
-sortent.
+### Light in the background
 
-Fermer la fenêtre ne quitte pas l'app : Brasseur reste dans la barre des menus.
+- Background commands run at low priority (`taskpolicy`), and brew downloads one file at
+  a time.
+- Checks pause while offline, and run again when the network comes back and after sleep.
+- Nothing is upgraded while the Mac is asleep.
+- A failed upgrade is retried later on its own.
+
+### Simple to set up
+
+- **Everything is adjustable, and simple**: check frequency, automatic upgrades, open
+  apps, services, Dock icon… A few clear options, nothing more.
+- **Launch at login**: Brasseur starts when you log in and waits in the menu bar.
+- **In English and French**: the app is available in both languages and follows your
+  macOS language.
+
+### Private and open source
+
+- No account, no analytics, no server of its own. Brasseur only downloads package icons
+  from their websites; everything else is done by Homebrew.
+- Free software under the AGPL-3.0 license.
+
+## Updates
+
+<img src="docs/images/en/updates.png" alt="Brasseur: list of available Homebrew updates for apps and formulae">
+
+Apps first, then formulae, then dependencies. Upgrade one package, the selection,
+everything, or **everything except packages in use**. Each package carries badges that
+show its state: `in use`, `service`, `admin`, `pinned`, `ignored`, `deprecated`…
+
+A package is "in use" when one of its executables is running (real path under
+`Cellar/`, `Caskroom/` or inside its `.app`) or when its brew service is started.
+
+## In the menu bar
+
+<img src="docs/images/en/menu.png" width="440" align="right" alt="Brasseur's menu in the macOS menu bar, with pending Homebrew updates">
+
+The icon shows how many updates are pending.
+
+- **Click** to open the menu: the list of updates, "Upgrade All", "Check for Updates",
+  settings.
+- **Double-click** to open the window.
+
+Optional: a badge on the Dock icon and a notification when new versions come out.
+
+Closing the window doesn't quit the app: Brasseur stays in the menu bar.
 
 <br clear="right">
 
-## Paquets installés
+## Installed packages
 
-<img src="docs/images/installed.png" alt="Liste des paquets installés">
+<img src="docs/images/en/installed.png" alt="Brasseur: list of installed Homebrew packages with version and size">
 
-Tous les paquets avec leur version et leur taille, filtrables par type (formules,
-casks) ou par état (utilisés). Les dépendances sont masquées par défaut. Une fiche
-détaillée s'ouvre en sélectionnant un paquet ; on peut le désinstaller (avec `--zap` en
-option pour les casks).
+Every package with its version and size, filtered by type (formulae, casks) or by state
+(in use). Dependencies are hidden by default. Select a package to see its details; you
+can uninstall it from there (with an optional `--zap` for casks).
 
-## Rechercher et installer
+## Search and install
 
-<img src="docs/images/search.png" alt="Recherche d'un paquet et fiche détaillée">
+<img src="docs/images/en/search.png" alt="Brasseur: searching Homebrew for a package, with its details and install button">
 
-Recherche par nom et par description, triée par pertinence puis par ordre alphabétique.
-La fiche donne la version, le site, les dépendances et les avertissements. Si un paquet
-est déprécié ou désactivé dans Homebrew, elle explique pourquoi et par quoi le
-remplacer. Installation en un clic.
+Search by name and description, sorted by relevance, then alphabetically. The details
+show the version, website, dependencies and caveats. If a package is deprecated or
+disabled in Homebrew, they explain why and what to use instead. One-click install.
 
-## Réglages
+## Settings
 
-<img src="docs/images/settings.png" width="440" align="right" alt="Réglages de Brasseur">
+<img src="docs/images/en/settings.png" width="440" align="right" alt="Brasseur settings: automatic checks and automatic Homebrew upgrades">
 
-- **Vérification automatique** : `brew update` à intervalle réglable. Elle est mise en
-  pause hors ligne, relancée au retour du réseau et après une mise en veille, puis
-  retentée 15 min après un échec.
-- **Mise à jour automatique** : ce qui n'est pas utilisé, ignoré, épinglé ni protégé
-  par le mot de passe administrateur se met à jour seul, mais jamais pendant que le Mac
-  est en veille. Un échec est retenté au bout de 6 h, ou de 15 min si le téléchargement
-  a été coupé.
-- **Apps ouvertes** : les fermer puis les relancer, ou les laisser de côté.
-- **Services** : redémarrer ceux qui ont été mis à jour.
-- **Application** : icône dans le Dock, ouverture de la fenêtre et lancement à
-  l'ouverture de session.
+- **Automatic checks**: `brew update` at an interval you choose. Paused while offline,
+  run again when the network comes back and after sleep, retried 15 min after a failure.
+- **Automatic upgrade**: anything that isn't in use, ignored, pinned or protected by the
+  administrator password upgrades itself, but never while the Mac is asleep. A failure is
+  retried after 6 h, or after 15 min if the download was cut off.
+- **Open apps**: quit and relaunch them, or leave them alone.
+- **Services**: restart the ones that were upgraded.
+- **Application**: Dock icon, window at launch, and launch at login.
 
 <br clear="right">
 
-## Et aussi
+## Under the hood
 
-- **Mot de passe administrateur** : les apps qui en ont besoin (installées par `.pkg`)
-  ne sont jamais mises à jour automatiquement. Le mot de passe est demandé au moment du
-  clic, puis oublié à la fin de l'opération.
-- **Ignorer un paquet** (clic droit) : il est exclu des mises à jour groupées.
-- **Entretien** : `brew cleanup` tous les 7 jours, en tâche de fond. Le menu Brew donne
-  aussi le nettoyage, `brew autoremove` et le diagnostic `brew doctor`.
-- **Journal** : la sortie de chaque commande brew, en direct. En cas d'échec, un
-  bandeau mène au journal.
-- **Une opération à la fois** : tout ce qui modifie brew passe par une file, dans
-  l'ordre. « Arrêter » (⌘.) interrompt l'opération en cours et vide la file.
-- **Langue** : français ou anglais, selon la langue du système.
+- If an app's disk image is busy during its upgrade, Brasseur tries again once, 20 s
+  later.
+- A network share that stops responding blocks Spotlight searches, and therefore brew.
+  After 10 s, Brasseur stops the stuck search and tells you which shares are at fault.
+- Keyboard shortcuts: ⌘R checks for updates, ⇧⌘U upgrades everything except packages in
+  use, ⌘. stops the current operation.
 
-### Léger en tâche de fond
+## Install
 
-- Les commandes lancées en fond tournent en priorité basse (`taskpolicy`), et brew ne
-  télécharge qu'un fichier à la fois.
-- Si l'image disque d'une app est occupée pendant sa mise à jour, Brasseur réessaie une
-  fois 20 s plus tard.
-- Un partage réseau qui ne répond plus bloque les recherches Spotlight, et donc brew.
-  Après 10 s, Brasseur arrête la recherche bloquée et indique les partages en cause.
-
-## Installer
-
-Il faut macOS 15 ou plus, sur un Mac Apple silicon, et [Homebrew](https://brew.sh).
+You need macOS 15 or later on an Apple silicon Mac, and [Homebrew](https://brew.sh).
 
 ```sh
 brew install dorianbayart/tap/brasseur
 ```
 
-Brasseur se met ensuite à jour tout seul : quand il n'y a plus d'autre mise à jour à faire et
-qu'aucune de ses fenêtres n'est ouverte, il se ferme, se met à jour et se relance.
+Brasseur then keeps itself up to date: when there's nothing else left to upgrade and none
+of its windows are open, it quits, upgrades itself and relaunches.
 
-Sans Homebrew, on peut aussi télécharger `Brasseur-<version>.zip` depuis les
-[Releases](https://github.com/dorianbayart/brasseur/releases/latest) et placer `Brasseur.app`
-dans `~/Applications` ou `/Applications`. Dans ce cas, il ne se met pas à jour tout seul.
+Without Homebrew, you can also download `Brasseur-<version>.zip` from the
+[Releases](https://github.com/dorianbayart/brasseur/releases/latest) and put `Brasseur.app`
+in `~/Applications` or `/Applications`. In that case, it doesn't update itself.
 
-L'app n'est pas signée par un compte développeur Apple. Installée avec Homebrew, elle s'ouvre
-directement. Téléchargée à la main, macOS la bloque au premier lancement : pour l'autoriser,
-ouvrir Réglages Système › Confidentialité et sécurité › « Ouvrir quand même », ou retirer la
-quarantaine :
+The app isn't signed with an Apple developer account. Installed with Homebrew, it opens
+right away. Downloaded by hand, macOS blocks it on first launch: to allow it, open System
+Settings › Privacy & Security › "Open Anyway", or remove the quarantine:
 
 ```sh
 xattr -dr com.apple.quarantine ~/Applications/Brasseur.app
 ```
 
-## Construire
-
-Seuls les Command Line Tools sont nécessaires (pas Xcode). Il faut macOS 15 ou plus.
+To uninstall it, along with its settings:
 
 ```sh
-./scripts/build.sh           # construit build/Brasseur.app
-./scripts/build.sh install   # copie dans ~/Applications et relance
+brew uninstall --zap brasseur
 ```
 
-Diagnostic sans interface : `~/Applications/Brasseur.app/Contents/MacOS/Brasseur --selftest`.
+## FAQ
 
-## Publier une version
+### How do I update all my Homebrew packages automatically?
 
-Pousser un tag `v*` : la CI GitHub construit l'app et publie une release avec le zip. Dans
-l'heure, le tap [dorianbayart/homebrew-tap](https://github.com/dorianbayart/homebrew-tap) passe
-à la nouvelle version, et les Brasseur installés avec Homebrew se mettent à jour.
+Install Brasseur, turn on "Launch at login", and forget about it: it runs `brew update` on
+its own, then upgrades every formula and cask that isn't in use. There's no cron job, launchd agent or script to
+write, and no command to remember.
+
+### What's the difference between `brew update` and `brew upgrade`?
+
+`brew update` only downloads the latest list of packages; it doesn't upgrade anything.
+`brew upgrade` installs the new versions. Brasseur does both for you, and also handles
+apps (casks), apps that update themselves (`--greedy`) and brew services.
+
+### Does Brasseur update apps like Chrome, Slack or VS Code?
+
+Yes, if they were installed with Homebrew. These apps update themselves, so a plain
+`brew upgrade` leaves them out. Brasseur upgrades them like any other package, as soon as
+they're closed.
+
+### Will Brasseur upgrade an app or tool I'm using?
+
+Not automatically. A program is never upgraded while it's running: it's upgraded as soon
+as it's no longer in use. When you click "Upgrade All" yourself, open
+apps are quit, upgraded and relaunched for you (you can turn this off in the settings).
+
+### Is Brasseur a Homebrew GUI?
+
+Yes, and more. You can browse, search, install, upgrade and uninstall packages in a
+native macOS window. But the main point is that you don't have to open it: Brasseur takes
+care of updates on its own, from the menu bar.
+
+### Does it work on Intel Macs?
+
+Not for now: Brasseur needs an Apple silicon Mac with macOS 15 or later.
+
+### Does Brasseur collect any data?
+
+No. There's no account, no analytics and no server. Brasseur only downloads package icons
+from their websites; everything else is done by Homebrew.
+
+## Build
+
+Only the Command Line Tools are needed (not Xcode). Requires macOS 15 or later.
+
+```sh
+./scripts/build.sh           # builds build/Brasseur.app
+./scripts/build.sh install   # copies it to ~/Applications and relaunches
+```
+
+Headless diagnostics: `~/Applications/Brasseur.app/Contents/MacOS/Brasseur --selftest`.
+
+## Release a version
+
+Push a `v*` tag: GitHub CI builds the app and publishes a release with the zip. Within the
+hour, the [dorianbayart/homebrew-tap](https://github.com/dorianbayart/homebrew-tap) tap
+moves to the new version, and Brasseur installs made with Homebrew update themselves.
 
 ```sh
 git tag v1.0.1 && git push origin v1.0.1
 ```
 
-La CI ne garde que les 3 dernières releases (les tags restent). Elle ne conserve aucun
-artefact ni cache GitHub Actions, pour ne pas remplir le quota de stockage. Lancée à la
-main (onglet Actions), elle vérifie seulement que l'app se construit.
+CI keeps only the last 3 releases (tags stay). It keeps no GitHub Actions artifacts or
+caches, so the storage quota doesn't fill up. Run by hand (Actions tab), it only checks
+that the app builds.
 
-## Licence
+## License
 
 Copyright © 2026 Dorian Bayart.
 
-Brasseur est un logiciel libre, publié sous la licence
+Brasseur is free software, released under the
 [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0).
 
-Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer. En échange, toute
-version modifiée que vous distribuez, ou que vous faites utiliser à d'autres à travers
-un réseau, doit être publiée sous la même licence, avec son code source complet.
-Personne ne peut donc reprendre Brasseur dans un produit fermé.
+You can use, study, modify and redistribute it. In return, any modified version you
+distribute, or let others use over a network, must be published under the same license,
+with its complete source code. So nobody can turn Brasseur into a closed product.
 
-Brasseur n'est pas lié au projet Homebrew.
+Brasseur is not affiliated with the Homebrew project.
