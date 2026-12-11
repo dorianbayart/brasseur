@@ -4,7 +4,7 @@
 
 <h1 align="center">Brasseur</h1>
 
-<p align="center">English · <a href="README.fr.md">Français</a></p>
+<p align="center"><a href="https://brasseur.0xdba.dev/"><strong>brasseur.0xdba.dev</strong></a> · English · <a href="README.fr.md">Français</a></p>
 
 <p align="center">
   <strong>Homebrew on autopilot</strong><br>
