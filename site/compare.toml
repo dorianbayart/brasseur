@@ -1,0 +1,83 @@
+# Tableau de comparaison, vérifié en décembre 2026 sur le dépôt, le README, le cask ou le
+# code de chaque projet (et sur l'app téléchargée pour la version de macOS et le processeur).
+# Une cellule : "yes" / "no" / "partial" / "unknown", ou { v = "…", en = "…", fr = "…" }
+# avec une précision, ou { en = "…", fr = "…" } pour du texte seul.
+# Les libellés des lignes sont dans i18n/<langue>.toml, section [compare.rows].
+
+tools = [
+  { name = "Brasseur", url = "https://github.com/dorianbayart/brasseur" },
+  { name = "TopOff", url = "https://github.com/ihazgithub/TopOff" },
+  { name = "AutoBrew", url = "https://github.com/marcelrgberger/auto-brew" },
+  { name = "homebrew-autoupdate", url = "https://github.com/DomT4/homebrew-autoupdate" },
+  { name = "BrewUI", url = "https://github.com/Homebrew/BrewUI" },
+]
+
+[[rows]]
+id = "auto"
+cells = [
+  "yes",
+  { v = "no", en = "Checks on its own, you click to upgrade", fr = "Vérifie tout seul, on clique pour mettre à jour" },
+  { v = "yes", en = "Once a day, with rules per type of update", fr = "Une fois par jour, avec des règles selon le type de mise à jour" },
+  { v = "yes", en = "With `--upgrade`", fr = "Avec `--upgrade`" },
+  { v = "no", en = "Upgrades by hand", fr = "Mises à jour à la main" },
+]
+
+[[rows]]
+id = "in_use"
+cells = [
+  { v = "yes", en = "Waits until they're closed, or quits and relaunches open apps", fr = "Attend qu'ils soient fermés, ou ferme et relance les apps ouvertes" },
+  "no",
+  "no",
+  "no",
+  "no",
+]
+
+[[rows]]
+id = "services"
+cells = [
+  "yes",
+  "no",
+  "no",
+  "no",
+  { v = "no", en = "Start, stop and restart by hand", fr = "Démarrer, arrêter, redémarrer à la main" },
+]
+
+[[rows]]
+id = "greedy"
+cells = [
+  "yes",
+  { v = "yes", en = "Option", fr = "En option" },
+  { v = "no", en = "Not in automatic runs", fr = "Pas dans les mises à jour automatiques" },
+  { v = "yes", en = "With `--greedy`", fr = "Avec `--greedy`" },
+  "no",
+]
+
+[[rows]]
+id = "gui"
+cells = [
+  { v = "yes", en = "Updates, installed, search, install, uninstall", fr = "Mises à jour, paquets installés, recherche, installation, désinstallation" },
+  { v = "no", en = "Menu of updates and update history", fr = "Menu des mises à jour et historique" },
+  { v = "partial", en = "Search and install for apps (casks) only", fr = "Recherche et installation pour les apps (casks) seulement" },
+  { v = "no", en = "Command line", fr = "En ligne de commande" },
+  { v = "yes", en = "Plus services, doctor and Brewfile export", fr = "Plus les services, doctor et l'export Brewfile" },
+]
+
+[[rows]]
+id = "macos"
+cells = [
+  { en = "macOS 15 Sequoia", fr = "macOS 15 Sequoia" },
+  { en = "macOS 14 Sonoma", fr = "macOS 14 Sonoma" },
+  { en = "macOS 14 Sonoma", fr = "macOS 14 Sonoma" },
+  { en = "Not documented (follows Homebrew)", fr = "Non précisé (suit Homebrew)" },
+  { en = "macOS 26.2 Tahoe", fr = "macOS 26.2 Tahoe" },
+]
+
+[[rows]]
+id = "price"
+cells = [
+  { en = "Free, AGPL-3.0", fr = "Gratuit, AGPL-3.0" },
+  { en = "Free, MIT", fr = "Gratuit, MIT" },
+  { en = "Free, MIT", fr = "Gratuit, MIT" },
+  { en = "Free, BSD-2-Clause", fr = "Gratuit, BSD-2-Clause" },
+  { en = "Free, AGPL-3.0", fr = "Gratuit, AGPL-3.0" },
+]

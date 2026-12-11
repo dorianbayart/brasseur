@@ -1,0 +1,279 @@
+# Texts of the English page (served at /). Inline formatting: `code`, **bold**, [link](url).
+language_name = "English"
+
+[meta]
+title = "Brasseur – Automatically update Homebrew on your Mac"
+description = "Brasseur updates your Homebrew apps, formulae and casks automatically, without breaking what's running. A free, open-source menu bar app for macOS."
+og_title = "Brasseur – Homebrew on autopilot"
+og_description = "Set it and forget it: Brasseur keeps every Homebrew package up to date on your Mac, and never breaks what's running."
+locale = "en_US"
+locale_other = "fr_FR"
+subcategory = "Package manager"
+
+[nav]
+skip = "Skip to content"
+home = "Brasseur home page"
+label = "Main menu"
+features = "Features"
+compare = "Compare"
+faq = "FAQ"
+install = "Install"
+
+[copy]
+label = "Copy"
+done = "Copied"
+fail = "Press ⌘C"
+
+[hero]
+h1 = "Homebrew on autopilot"
+lead = "A free, open-source menu bar app that keeps your Homebrew apps, formulae and casks up to date automatically. Homebrew manages your packages, Brasseur manages Homebrew."
+forget = "Set it and forget it."
+release = "Latest release"
+other_ways = "Other ways to install"
+facts = "Free and open source · macOS 15 or later · Apple silicon · English and French"
+
+[alt]
+hero = "Brasseur, Homebrew on autopilot: the window listing Homebrew updates and the Brasseur menu in the macOS menu bar"
+updates = "Brasseur window listing the available Homebrew updates for apps and formulae, with “in use” and “service” badges"
+menu = "Brasseur menu in the macOS menu bar, with the pending Homebrew updates and the Upgrade All command"
+settings = "Brasseur settings: automatic Homebrew update checks, automatic upgrades, quit and relaunch open apps, restart brew services"
+installed = "Brasseur list of installed Homebrew packages, with the version and size of each formula and cask"
+search = "Searching Homebrew formulae and casks in Brasseur, with the package details and the Install button"
+og = "Brasseur, Homebrew on autopilot: a macOS menu bar app that updates Homebrew automatically"
+
+[why]
+title = "Why Brasseur"
+problem = [
+  "With Homebrew, every update is done by hand, in the terminal. You have to know that `brew update` doesn't actually upgrade anything, that apps are upgraded with `--cask`, and that the ones that update themselves only show up with `--greedy`.",
+  "After a service is upgraded, you still have to restart it with `brew services restart`. And you have to remember to do all of this regularly. So you forget, and your packages fall behind.",
+]
+solution_title = "With Brasseur, you set it and forget it"
+solution = [
+  "Brasseur starts when you log in and works quietly from the menu bar. It checks for new versions, installs each update as soon as it safely can, and cleans up from time to time. It even updates itself.",
+  "Nothing to type, nothing to remember: everything stays up to date, all the time.",
+]
+
+[safe]
+kicker = "What sets Brasseur apart"
+title = "Safe with what's running"
+intro = "Automatic updates are only worth it if they never get in your way. Before it touches anything, Brasseur looks at what's running on your Mac, so an upgrade never breaks the app, tool or service you're using. Among the [tools compared below](#compare), it's the only one that does this."
+
+[[safe.items]]
+title = "Nothing is upgraded while in use"
+text = "A command-line tool or a service is never upgraded while it's running. It's upgraded as soon as it's no longer in use."
+
+[[safe.items]]
+title = "Open apps are quit, upgraded, relaunched"
+text = "Automatic upgrades wait until an app is closed. When you click “Upgrade All”, open apps are quit cleanly, upgraded, then relaunched. Or left alone, if you prefer."
+
+[[safe.items]]
+title = "Upgraded services are restarted"
+text = "When a running `brew services` service is upgraded, Brasseur restarts it right away, so it runs the new version."
+
+[[safe.items]]
+title = "Quietly, in the background"
+text = "Background commands run at low priority, brew downloads one file at a time, and nothing is upgraded while the Mac is asleep."
+
+[features]
+title = "Features"
+
+[[features.groups]]
+title = "Automatic Homebrew updates"
+items = [
+  { title = "Background checks:", text = "`brew update` and `brew outdated` run on their own, from every hour to once a day." },
+  { title = "Automatic upgrades:", text = "formulae and casks upgrade themselves in the background, with no terminal and no command to type." },
+  { title = "Every app included:", text = "apps that usually update themselves (Chrome, Slack, VS Code…) are upgraded too, while a plain `brew upgrade` leaves them out (`--greedy`)." },
+  { title = "Taps included:", text = "`brew update` refreshes every tap, and packages from third-party taps are upgraded like the others." },
+  { title = "Upgraded services restarted:", text = "a `brew services` service is restarted after its upgrade." },
+  { title = "Regular cleanup:", text = "`brew cleanup` every 7 days, in the background." },
+  { title = "Notifications:", text = "the menu bar icon shows how many updates are pending, with an optional badge on the Dock icon and a notification when new versions come out." },
+  { title = "Self-updating:", text = "installed with Homebrew, Brasseur keeps itself up to date too." },
+]
+
+[[features.groups]]
+title = "Safe with what's running"
+items = [
+  { title = "Open apps:", text = "automatic upgrades wait until an app is closed. “Upgrade All” quits open apps cleanly, upgrades them, then relaunches them." },
+  { title = "Programs in use:", text = "never upgraded while they're running. “Upgrade All Except Packages in Use” takes care of everything else in one click." },
+  { title = "Administrator password:", text = "apps installed from a `.pkg` are never upgraded automatically. The password is asked for when you click, then forgotten once the operation is done." },
+  { title = "Pinned and ignored packages:", text = "packages pinned with `brew pin`, or ignored with a right-click, are left out of bulk upgrades." },
+]
+
+[[features.groups]]
+title = "A complete Homebrew GUI"
+items = [
+  { title = "Updates:", text = "apps, formulae and dependencies, with badges that show each package's state. Upgrade one package, the selection, or everything." },
+  { title = "Installed packages:", text = "version, size, location and what's using it. Filter by apps, formulae or packages in use, and uninstall (with an optional `--zap` for casks)." },
+  { title = "Search and install:", text = "search Homebrew formulae and casks by name and description, then install in one click." },
+  { title = "Deprecated packages:", text = "Brasseur explains why a package is deprecated or disabled, and what Homebrew suggests instead." },
+  { title = "Maintenance:", text = "`brew cleanup`, `brew autoremove` and `brew doctor` from the Brew menu." },
+  { title = "Log:", text = "the live output of every brew command. When something fails, a banner takes you to the log." },
+  { title = "One operation at a time:", text = "everything that changes brew goes through a queue. “Stop” (⌘.) interrupts the current operation and empties the queue." },
+]
+
+[[features.groups]]
+title = "Light in the background"
+items = [
+  { title = "Low priority:", text = "background commands run with `taskpolicy`, and brew downloads one file at a time." },
+  { title = "Offline and asleep:", text = "checks pause while offline and run again when the network comes back and after sleep. Nothing is upgraded while the Mac is asleep." },
+  { title = "Retries:", text = "a failed upgrade is retried later on its own." },
+]
+
+[[features.groups]]
+title = "Simple to set up"
+items = [
+  { title = "Everything is adjustable, and simple:", text = "check frequency, automatic upgrades, open apps, services, Dock icon… A few clear options, nothing more." },
+  { title = "Launch at login:", text = "Brasseur starts when you log in and waits in the menu bar." },
+  { title = "In English and French:", text = "the app follows your macOS language." },
+]
+
+[[features.groups]]
+title = "Private and open source"
+items = [
+  { title = "No account, no analytics, no server of its own:", text = "Brasseur only downloads package icons from their websites; everything else is done by Homebrew." },
+  { title = "Free software:", text = "released under the [AGPL-3.0 license](https://github.com/dorianbayart/brasseur/blob/main/LICENSE). Free, with no paid version." },
+]
+
+[shots]
+title = "Screenshots"
+
+[shots.updates]
+title = "Updates"
+text = "Apps first, then formulae, then dependencies. Upgrade one package, the selection, everything, or **everything except packages in use**. Badges show each package's state: in use, service, admin, pinned, ignored, deprecated…"
+
+[shots.menu]
+title = "In the menu bar"
+text = "The icon shows how many updates are pending. Click it to open the menu, double-click it to open the window. Closing the window doesn't quit the app."
+
+[shots.settings]
+title = "Settings"
+text = "Check frequency, automatic upgrades, open apps, services, Dock icon and launch at login. A few clear options, nothing more."
+
+[shots.installed]
+title = "Installed packages"
+text = "Every package with its version and size, filtered by type or by state. Select one to see its details and uninstall it, with an optional `--zap` for casks."
+
+[shots.search]
+title = "Search and install"
+text = "Search Homebrew formulae and casks by name and description. The details show the version, website, dependencies and caveats, and explain why a package is deprecated. One-click install."
+
+[compare]
+title = "Brasseur and the alternatives"
+intro = "Other apps also help you keep Homebrew up to date. Here's an honest comparison, so you can choose the one that suits you."
+caption = "Checked in December 2026 against each project's website, repository or documentation."
+others_title = "What the others do that Brasseur doesn't"
+brewui = "**Using BrewUI, Homebrew's official app?** Brasseur complements it: BrewUI doesn't upgrade anything on its own, and Brasseur already runs on macOS 15 Sequoia."
+others = [
+  "**AutoBrew** keeps an update history and can restore an app's data from a snapshot taken before the upgrade. It can also wait a few days before a new version, or ask before a major one.",
+  "**TopOff** is notarized by Apple, so the app opens without a warning even when downloaded by hand. It keeps an update history and runs from macOS 14 Sonoma.",
+  "**BrewUI** is Homebrew's official app. It also starts and stops services by hand, shows `brew doctor` and the configuration, and exports a Brewfile. It's notarized by Apple too.",
+  "**homebrew-autoupdate** needs no app running: launchd runs it, at a set time if you want, only on mains power, or for a chosen list of formulae.",
+  "**All four** run on Intel Macs. Brasseur needs Apple silicon.",
+]
+
+[compare.values]
+yes = "Yes"
+no = "No"
+partial = "Partly"
+unknown = "Not documented"
+
+[compare.rows]
+auto = "Updates on its own"
+in_use = "Leaves apps and tools in use alone"
+services = "Restarts upgraded services"
+greedy = "Includes apps that update themselves (`--greedy`)"
+gui = "Full interface"
+macos = "Minimum macOS"
+price = "Price and license"
+
+[faq]
+title = "Frequently asked questions"
+
+[[faq.items]]
+q = "How do I update all my Homebrew packages automatically?"
+a = [
+  "Install Brasseur, turn on “Launch at login”, and forget about it. It runs `brew update` on its own, then upgrades every formula and cask that isn't in use, including apps that update themselves. There's no cron job, launchd agent or script to write, and no command to remember.",
+]
+
+[[faq.items]]
+q = "What's the difference between `brew update` and `brew upgrade`?"
+a = [
+  "`brew update` only downloads the latest list of packages; it doesn't upgrade anything. `brew upgrade` installs the new versions. Brasseur does both for you, and also handles apps (casks), apps that update themselves (`--greedy`) and brew services.",
+]
+
+[[faq.items]]
+q = "How do I upgrade apps that update themselves, like Chrome, Slack or VS Code?"
+a = [
+  "A plain `brew upgrade` leaves them out, because these apps update themselves: you have to add `--greedy`. Brasseur includes them automatically, if they were installed with Homebrew, as soon as they're closed.",
+]
+
+[[faq.items]]
+q = "How do I restart brew services after an upgrade?"
+a = [
+  "In the terminal, you run `brew services restart` with the service's name after each upgrade. Brasseur does it for you: when a running service is upgraded, it's restarted right away. Automatic upgrades never touch a running service; it's upgraded when you click “Upgrade All”, or once it's stopped.",
+]
+
+[[faq.items]]
+q = "Can I upgrade an app while it's open?"
+a = [
+  "Yes. Automatic upgrades wait until the app is closed. When you click “Upgrade All” yourself, Brasseur quits open apps cleanly, upgrades them, then relaunches them. You can also choose, in the settings, to leave open apps alone.",
+]
+
+[[faq.items]]
+q = "Is there a Homebrew GUI for macOS 15 Sequoia?"
+a = [
+  "Yes: Brasseur works on macOS 15 Sequoia and later. You can browse, search, install, upgrade and uninstall packages in a native window. But the main point is that you don't have to open it: Brasseur takes care of updates on its own, from the menu bar.",
+]
+
+[[faq.items]]
+q = "Does Brasseur work on Intel Macs?"
+a = [
+  "Not for now: Brasseur needs an Apple silicon Mac with macOS 15 or later.",
+]
+
+[[faq.items]]
+q = "Does Brasseur collect any data?"
+a = [
+  "No. There's no account, no analytics and no server. Brasseur only downloads package icons from their websites; everything else is done by Homebrew. This website doesn't use cookies or analytics either.",
+]
+
+[[faq.items]]
+q = "How do I uninstall Brasseur?"
+a = [
+  "Run `brew uninstall --zap brasseur`: it removes the app and its settings. If you installed it from the zip, quit Brasseur and move it to the Trash.",
+]
+
+[install]
+title = "Install Brasseur"
+requirements = "You need macOS 15 or later on an Apple silicon Mac, and [Homebrew](https://brew.sh)."
+brew_title = "With Homebrew (recommended)"
+brew = [
+  "Brasseur then keeps itself up to date: when there's nothing else left to upgrade and none of its windows are open, it quits, upgrades itself and relaunches.",
+]
+zip_title = "From the zip"
+zip_download = "Download Brasseur"
+zip = [
+  "Unzip it and put `Brasseur.app` in `~/Applications` or `/Applications`. Installed this way, it doesn't update itself.",
+  "The app isn't notarized by Apple, so macOS blocks it the first time you open it. To allow it:",
+]
+open_anyway = [
+  "Open Brasseur, then click **Done** in the warning.",
+  "Open **System Settings › Privacy & Security**.",
+  "Under Security, click **Open Anyway** next to Brasseur, then confirm.",
+]
+xattr = "Or remove the quarantine in the terminal (adjust the path if you put the app in `/Applications`):"
+uninstall_title = "Uninstall"
+uninstall = "This removes the app along with its settings:"
+uninstall_zip = "Installed from the zip? Quit Brasseur and move it to the Trash."
+
+[footer]
+tagline = "Homebrew on autopilot. Set it and forget it."
+github = "Source code on GitHub"
+release = "Release"
+sponsor = "Support Brasseur"
+license = "Free software under the [AGPL-3.0 license](https://github.com/dorianbayart/brasseur/blob/main/LICENSE). © Dorian Bayart."
+not_affiliated = "Not affiliated with the Homebrew project."
+
+[not_found]
+title = "Page not found"
+link = "Brasseur home page"

@@ -1,0 +1,55 @@
+# Génère le site de Brasseur (site/) et le publie sur GitHub Pages : https://brasseur.0xdba.dev/
+# Rien n'est gardé dans le stockage GitHub Actions : pas de cache, et l'artefact de Pages,
+# obligatoire pour publier, n'est gardé qu'un jour.
+# Après chaque release, release.yml lance ce workflow sur main pour mettre la version à jour :
+# une release publiée avec GITHUB_TOKEN ne déclenche pas d'autre workflow par elle-même.
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "docs/images/**", ".github/workflows/site.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Générer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m pip install --disable-pip-version-check --no-cache-dir -r site/requirements.txt
+          python site/build.py
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site/dist
+          retention-days: 1
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

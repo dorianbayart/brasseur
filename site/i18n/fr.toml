@@ -1,0 +1,279 @@
+# Textes de la page française (servie sur /fr/). Mise en forme : `code`, **gras**, [lien](url).
+language_name = "Français"
+
+[meta]
+title = "Brasseur – Mettre à jour Homebrew automatiquement sur Mac"
+description = "Brasseur met à jour vos apps et formules Homebrew tout seul, sans casser ce qui tourne. Une app gratuite et libre pour la barre des menus de macOS."
+og_title = "Brasseur – Homebrew en pilote automatique"
+og_description = "On l'installe, on l'oublie : Brasseur garde tous vos paquets Homebrew à jour, sans jamais casser ce qui tourne sur le Mac."
+locale = "fr_FR"
+locale_other = "en_US"
+subcategory = "Gestionnaire de paquets"
+
+[nav]
+skip = "Aller au contenu"
+home = "Accueil de Brasseur"
+label = "Menu principal"
+features = "Fonctionnalités"
+compare = "Comparatif"
+faq = "Questions"
+install = "Installer"
+
+[copy]
+label = "Copier"
+done = "Copié"
+fail = "Faites ⌘C"
+
+[hero]
+h1 = "Homebrew en pilote automatique"
+lead = "Homebrew gère vos paquets, Brasseur gère Homebrew. Cette app gratuite et libre, dans la barre des menus, garde vos apps et vos formules Homebrew à jour à votre place, sans une ligne de commande."
+forget = "On l'installe, puis on l'oublie."
+release = "Dernière version"
+other_ways = "Autres façons de l'installer"
+facts = "Gratuit et libre · macOS 15 ou plus · Mac Apple silicon · En français et en anglais"
+
+[alt]
+hero = "Brasseur, Homebrew en pilote automatique : la fenêtre des mises à jour Homebrew et le menu de Brasseur dans la barre des menus de macOS"
+updates = "Fenêtre de Brasseur avec les mises à jour Homebrew disponibles pour les apps et les formules, et les pastilles « utilisé » et « service »"
+menu = "Menu de Brasseur dans la barre des menus de macOS, avec les mises à jour Homebrew en attente et la commande Tout mettre à jour"
+settings = "Réglages de Brasseur : vérification et mise à jour automatiques de Homebrew, fermeture et relance des apps ouvertes, redémarrage des services brew"
+installed = "Liste des paquets Homebrew installés dans Brasseur, avec la version et la taille de chaque formule et de chaque cask"
+search = "Recherche d'un paquet Homebrew dans Brasseur, avec sa fiche et le bouton Installer"
+og = "Brasseur, Homebrew en pilote automatique : une app de la barre des menus de macOS qui met Homebrew à jour toute seule"
+
+[why]
+title = "Pourquoi Brasseur"
+problem = [
+  "Avec Homebrew, chaque mise à jour se fait à la main, dans le terminal. Il faut savoir que `brew update` ne met rien à jour, que les apps se mettent à jour avec `--cask`, et que celles qui se mettent à jour elles-mêmes n'apparaissent qu'avec `--greedy`.",
+  "Après la mise à jour d'un service, il faut encore le redémarrer avec `brew services restart`. Et il faut penser à faire tout ça régulièrement. Résultat : on oublie, et les paquets prennent du retard.",
+]
+solution_title = "Avec Brasseur, on l'installe et on l'oublie"
+solution = [
+  "Brasseur se lance à l'ouverture de session et travaille en silence dans la barre des menus. Il vérifie s'il y a de nouvelles versions, installe chaque mise à jour dès qu'il le peut sans risque, et fait le ménage de temps en temps. Il se met même à jour lui-même.",
+  "Rien à taper, rien à retenir : tout reste à jour, tout le temps.",
+]
+
+[safe]
+kicker = "Ce qui change avec Brasseur"
+title = "Sans gêner ce qui tourne"
+intro = "Une mise à jour automatique n'a d'intérêt que si elle ne vous dérange jamais. Avant de toucher à quoi que ce soit, Brasseur regarde ce qui tourne sur le Mac : une mise à jour ne casse jamais l'app, l'outil ou le service que vous utilisez. Parmi les [outils comparés plus bas](#compare), c'est le seul à le faire."
+
+[[safe.items]]
+title = "Rien n'est mis à jour pendant qu'on s'en sert"
+text = "Un outil en ligne de commande ou un service n'est jamais mis à jour pendant qu'il tourne. Il l'est dès que vous ne vous en servez plus."
+
+[[safe.items]]
+title = "Les apps ouvertes sont fermées, mises à jour, relancées"
+text = "La mise à jour automatique attend que l'app soit fermée. Quand vous cliquez sur « Tout mettre à jour », les apps ouvertes sont fermées proprement, mises à jour, puis relancées. Ou laissées de côté, si vous préférez."
+
+[[safe.items]]
+title = "Les services mis à jour sont redémarrés"
+text = "Quand un service `brew services` démarré est mis à jour, Brasseur le redémarre aussitôt : c'est bien la nouvelle version qui tourne."
+
+[[safe.items]]
+title = "En douceur, en arrière-plan"
+text = "Les commandes lancées en fond tournent en priorité basse, brew ne télécharge qu'un fichier à la fois, et rien n'est mis à jour pendant que le Mac est en veille."
+
+[features]
+title = "Fonctionnalités"
+
+[[features.groups]]
+title = "Mises à jour Homebrew automatiques"
+items = [
+  { title = "Vérification en fond :", text = "`brew update` et `brew outdated` se lancent tout seuls, de toutes les heures à une fois par jour." },
+  { title = "Mise à jour automatique :", text = "les formules et les casks se mettent à jour en fond, sans terminal ni commande à taper." },
+  { title = "Toutes les apps :", text = "celles qui se mettent d'habitude à jour elles-mêmes (Chrome, Slack, VS Code…) sont mises à jour aussi, alors qu'un simple `brew upgrade` les laisse de côté (`--greedy`)." },
+  { title = "Taps compris :", text = "`brew update` rafraîchit tous les taps, et les paquets des taps tiers sont mis à jour comme les autres." },
+  { title = "Services redémarrés :", text = "un service `brew services` est redémarré après sa mise à jour." },
+  { title = "Ménage régulier :", text = "`brew cleanup` tous les 7 jours, en fond." },
+  { title = "Notifications :", text = "l'icône de la barre des menus affiche le nombre de mises à jour en attente. En option : un badge sur l'icône du Dock et une notification quand de nouvelles versions sortent." },
+  { title = "Brasseur se met à jour lui-même :", text = "installé avec Homebrew, il se tient à jour lui aussi." },
+]
+
+[[features.groups]]
+title = "Sans gêner ce qui tourne"
+items = [
+  { title = "Apps ouvertes :", text = "la mise à jour automatique attend que l'app soit fermée. « Tout mettre à jour » ferme proprement les apps ouvertes, les met à jour, puis les relance." },
+  { title = "Programmes utilisés :", text = "jamais mis à jour pendant qu'ils tournent. « Tout mettre à jour sauf les paquets utilisés » s'occupe du reste en un clic." },
+  { title = "Mot de passe administrateur :", text = "les apps qui en ont besoin (installées par `.pkg`) ne sont jamais mises à jour automatiquement. Le mot de passe est demandé au moment du clic, puis oublié à la fin de l'opération." },
+  { title = "Paquets épinglés et ignorés :", text = "un paquet épinglé avec `brew pin`, ou ignoré d'un clic droit, est exclu des mises à jour groupées." },
+]
+
+[[features.groups]]
+title = "Une interface complète pour Homebrew"
+items = [
+  { title = "Mises à jour :", text = "apps, formules et dépendances, avec des pastilles qui disent l'état de chaque paquet. On met à jour un paquet, la sélection ou tout." },
+  { title = "Paquets installés :", text = "version, taille, emplacement et programme qui l'utilise. Filtres par apps, par formules ou par paquets utilisés. Désinstallation, avec `--zap` en option pour les casks." },
+  { title = "Recherche et installation :", text = "recherche dans les formules et les casks Homebrew, par nom et par description, puis installation en un clic." },
+  { title = "Paquets obsolètes :", text = "Brasseur explique pourquoi un paquet est déprécié ou désactivé, et par quoi Homebrew conseille de le remplacer." },
+  { title = "Entretien :", text = "`brew cleanup`, `brew autoremove` et `brew doctor` depuis le menu Brew." },
+  { title = "Journal :", text = "la sortie de chaque commande brew, en direct. En cas d'échec, un bandeau mène au journal." },
+  { title = "Une opération à la fois :", text = "tout ce qui modifie brew passe par une file, dans l'ordre. « Arrêter » (⌘.) interrompt l'opération en cours et vide la file." },
+]
+
+[[features.groups]]
+title = "Léger en tâche de fond"
+items = [
+  { title = "Priorité basse :", text = "les commandes lancées en fond passent par `taskpolicy`, et brew ne télécharge qu'un fichier à la fois." },
+  { title = "Hors ligne et en veille :", text = "les vérifications s'arrêtent sans réseau, puis reprennent au retour du réseau et après une mise en veille. Rien n'est mis à jour pendant que le Mac est en veille." },
+  { title = "Nouvel essai :", text = "une mise à jour qui échoue est retentée plus tard, toute seule." },
+]
+
+[[features.groups]]
+title = "Simple à régler"
+items = [
+  { title = "Tout se règle, simplement :", text = "fréquence des vérifications, mise à jour automatique, apps ouvertes, services, icône du Dock… Quelques options claires, rien de plus." },
+  { title = "Lancement à l'ouverture de session :", text = "Brasseur se lance quand vous ouvrez votre session et attend dans la barre des menus." },
+  { title = "En français et en anglais :", text = "l'app prend la langue de macOS." },
+]
+
+[[features.groups]]
+title = "Vie privée et logiciel libre"
+items = [
+  { title = "Pas de compte, pas de statistiques, pas de serveur :", text = "Brasseur télécharge seulement les icônes des paquets, sur leur site ; tout le reste est fait par Homebrew." },
+  { title = "Logiciel libre :", text = "publié sous [licence AGPL-3.0](https://github.com/dorianbayart/brasseur/blob/main/LICENSE). Gratuit, sans version payante." },
+]
+
+[shots]
+title = "Captures d'écran"
+
+[shots.updates]
+title = "Mises à jour"
+text = "Les apps d'abord, puis les formules, puis les dépendances. On met à jour un paquet, la sélection, tout, ou **tout sauf les paquets utilisés**. Des pastilles disent l'état de chaque paquet : utilisé, service, admin, épinglé, ignoré, obsolète…"
+
+[shots.menu]
+title = "Dans la barre des menus"
+text = "L'icône affiche le nombre de mises à jour en attente. Un clic ouvre le menu, un double-clic ouvre la fenêtre. Fermer la fenêtre ne quitte pas l'app."
+
+[shots.settings]
+title = "Réglages"
+text = "Fréquence des vérifications, mise à jour automatique, apps ouvertes, services, icône du Dock et lancement à l'ouverture de session. Quelques options claires, rien de plus."
+
+[shots.installed]
+title = "Paquets installés"
+text = "Tous les paquets avec leur version et leur taille, à filtrer par type ou par état. Sélectionnez-en un pour voir sa fiche et le désinstaller, avec `--zap` en option pour les casks."
+
+[shots.search]
+title = "Rechercher et installer"
+text = "Recherche dans les formules et les casks Homebrew, par nom et par description. La fiche donne la version, le site, les dépendances et les avertissements, et explique pourquoi un paquet est obsolète. Installation en un clic."
+
+[compare]
+title = "Brasseur et les autres"
+intro = "D'autres apps aident aussi à garder Homebrew à jour. Voici un comparatif honnête, pour choisir celle qui vous convient."
+caption = "Vérifié en décembre 2026 sur le site, le dépôt ou la documentation de chaque projet."
+others_title = "Ce que les autres font et que Brasseur ne fait pas"
+brewui = "**Vous utilisez BrewUI, l'app officielle de Homebrew ?** Brasseur la complète : BrewUI ne met rien à jour tout seul, et Brasseur fonctionne dès macOS 15 Sequoia."
+others = [
+  "**AutoBrew** garde un historique des mises à jour et peut restaurer les données d'une app à partir d'une copie faite avant la mise à jour. Il peut aussi attendre quelques jours avant d'installer une nouvelle version, ou demander avant une version majeure.",
+  "**TopOff** est notarisé par Apple : l'app s'ouvre sans avertissement, même téléchargée à la main. Il garde un historique des mises à jour et fonctionne dès macOS 14 Sonoma.",
+  "**BrewUI** est l'app officielle de Homebrew. Elle permet aussi de démarrer et d'arrêter les services à la main, affiche `brew doctor` et la configuration, et exporte un Brewfile. Elle est elle aussi notarisée par Apple.",
+  "**homebrew-autoupdate** n'a pas besoin d'une app ouverte : c'est launchd qui le lance, à heure fixe si on veut, seulement sur secteur, ou pour une liste choisie de formules.",
+  "**Tous les quatre** fonctionnent sur les Mac Intel. Brasseur demande un Mac Apple silicon.",
+]
+
+[compare.values]
+yes = "Oui"
+no = "Non"
+partial = "En partie"
+unknown = "Non précisé"
+
+[compare.rows]
+auto = "Met à jour tout seul"
+in_use = "Ne touche pas aux apps et aux outils utilisés"
+services = "Redémarre les services mis à jour"
+greedy = "Inclut les apps qui se mettent à jour elles-mêmes (`--greedy`)"
+gui = "Interface complète"
+macos = "macOS minimum"
+price = "Prix et licence"
+
+[faq]
+title = "Questions fréquentes"
+
+[[faq.items]]
+q = "Comment mettre à jour Homebrew automatiquement ?"
+a = [
+  "Installez Brasseur, cochez « Lancer à l'ouverture de session », et oubliez-le. Il lance `brew update` tout seul, puis met à jour chaque formule et chaque cask qui n'est pas utilisé, y compris les apps qui se mettent à jour elles-mêmes. Pas de tâche cron, d'agent launchd ou de script à écrire, et aucune commande à retenir.",
+]
+
+[[faq.items]]
+q = "Quelle différence entre `brew update` et `brew upgrade` ?"
+a = [
+  "`brew update` télécharge seulement la dernière liste des paquets : il ne met rien à jour. C'est `brew upgrade` qui installe les nouvelles versions. Brasseur fait les deux à votre place, et s'occupe aussi des apps (casks), des apps qui se mettent à jour elles-mêmes (`--greedy`) et des services brew.",
+]
+
+[[faq.items]]
+q = "Comment mettre à jour Chrome, Slack ou VS Code avec Homebrew ?"
+a = [
+  "Un simple `brew upgrade` les laisse de côté, parce que ces apps se mettent à jour elles-mêmes : il faut ajouter `--greedy`. Brasseur les met à jour automatiquement, si elles ont été installées avec Homebrew, dès qu'elles sont fermées.",
+]
+
+[[faq.items]]
+q = "Comment redémarrer un service brew après une mise à jour ?"
+a = [
+  "Dans le terminal, il faut lancer `brew services restart` avec le nom du service après chaque mise à jour. Brasseur le fait pour vous : un service démarré qui est mis à jour est redémarré aussitôt. La mise à jour automatique ne touche jamais à un service qui tourne ; il est mis à jour quand vous cliquez sur « Tout mettre à jour », ou une fois arrêté.",
+]
+
+[[faq.items]]
+q = "Peut-on mettre à jour une app ouverte ?"
+a = [
+  "Oui. La mise à jour automatique attend que l'app soit fermée. Quand vous cliquez vous-même sur « Tout mettre à jour », Brasseur ferme proprement les apps ouvertes, les met à jour, puis les relance. Vous pouvez aussi choisir, dans les réglages, de les laisser de côté.",
+]
+
+[[faq.items]]
+q = "Existe-t-il une interface graphique pour Homebrew sur macOS 15 Sequoia ?"
+a = [
+  "Oui : Brasseur fonctionne sur macOS 15 Sequoia et les versions suivantes. On peut y parcourir, chercher, installer, mettre à jour et désinstaller des paquets, dans une vraie fenêtre macOS. Mais surtout, on n'a pas besoin de l'ouvrir : Brasseur s'occupe des mises à jour tout seul, depuis la barre des menus.",
+]
+
+[[faq.items]]
+q = "Brasseur fonctionne-t-il sur un Mac Intel ?"
+a = [
+  "Pas pour l'instant : il faut un Mac Apple silicon avec macOS 15 ou plus.",
+]
+
+[[faq.items]]
+q = "Brasseur collecte-t-il des données ?"
+a = [
+  "Non. Pas de compte, pas de statistiques, pas de serveur. Brasseur télécharge seulement les icônes des paquets, sur leur site ; tout le reste est fait par Homebrew. Ce site n'utilise pas non plus de cookies ni de statistiques.",
+]
+
+[[faq.items]]
+q = "Comment désinstaller Brasseur ?"
+a = [
+  "Avec `brew uninstall --zap brasseur` : la commande supprime l'app et ses réglages. Si vous l'avez installée depuis le zip, quittez Brasseur et mettez-le à la corbeille.",
+]
+
+[install]
+title = "Installer Brasseur"
+requirements = "Il faut macOS 15 ou plus, sur un Mac Apple silicon, et [Homebrew](https://brew.sh)."
+brew_title = "Avec Homebrew (conseillé)"
+brew = [
+  "Brasseur se met ensuite à jour tout seul : quand il n'y a plus d'autre mise à jour à faire et qu'aucune de ses fenêtres n'est ouverte, il se ferme, se met à jour et se relance.",
+]
+zip_title = "Depuis le zip"
+zip_download = "Télécharger Brasseur"
+zip = [
+  "Décompressez-le et placez `Brasseur.app` dans `~/Applications` ou `/Applications`. Installé de cette façon, il ne se met pas à jour tout seul.",
+  "L'app n'est pas notarisée par Apple : macOS la bloque la première fois que vous l'ouvrez. Pour l'autoriser :",
+]
+open_anyway = [
+  "Ouvrez Brasseur, puis cliquez sur **Terminé** dans l'avertissement.",
+  "Ouvrez **Réglages Système › Confidentialité et sécurité**.",
+  "Dans la partie Sécurité, cliquez sur **Ouvrir quand même** à côté de Brasseur, puis confirmez.",
+]
+xattr = "Ou retirez la quarantaine dans le terminal (changez le chemin si vous avez mis l'app dans `/Applications`) :"
+uninstall_title = "Désinstaller"
+uninstall = "Cette commande supprime l'app et ses réglages :"
+uninstall_zip = "Installé depuis le zip ? Quittez Brasseur et mettez-le à la corbeille."
+
+[footer]
+tagline = "Homebrew en pilote automatique. On l'installe, puis on l'oublie."
+github = "Code source sur GitHub"
+release = "Version"
+sponsor = "Soutenir Brasseur"
+license = "Logiciel libre sous [licence AGPL-3.0](https://github.com/dorianbayart/brasseur/blob/main/LICENSE). © Dorian Bayart."
+not_affiliated = "Brasseur n'est pas lié au projet Homebrew."
+
+[not_found]
+title = "Page introuvable"
+link = "Accueil de Brasseur"
