@@ -166,6 +166,10 @@ private let englishStrings: [String: String] = [
     "Installée : %@. Disponible : %@.": "Installed: %@. Available: %@.",
     // Menu Aide
     "Aide de Brasseur": "Brasseur Help",
+    "À propos de Brasseur": "About Brasseur",
+    "Homebrew en pilote automatique": "Homebrew on autopilot",
+    "À propos": "About",
+    "Site de Brasseur": "Brasseur Website",
     "Questions fréquentes": "Frequently Asked Questions",
     "Mettre à jour Homebrew automatiquement": "Update Homebrew Automatically",
     "brew update ou brew upgrade": "brew update vs brew upgrade",
@@ -327,29 +331,29 @@ private let englishStrings: [String: String] = [
     "Toutes les 6 heures": "Every 6 hours",
     "Toutes les 12 heures": "Every 12 hours",
     "Une fois par jour": "Once a day",
-    "Afficher une notification quand des mises à jour sont disponibles ou installées":
-        "Show a notification when updates are available or installed",
+    "Notifier les mises à jour disponibles et installées":
+        "Notify about available and installed updates",
     "Mise à jour": "Upgrades",
     "Mettre à jour automatiquement les paquets non utilisés": "Automatically upgrade packages not in use",
-    "Brasseur installe ces mises à jour après chaque vérification, et dès qu'un paquet n'est plus utilisé. Rien n'est installé pendant que le Mac est en veille. Les paquets ignorés, épinglés ou qui demandent le mot de passe administrateur ne sont jamais mis à jour automatiquement. Après un échec, Brasseur réessaie 6 heures plus tard, ou 15 minutes plus tard si le téléchargement a été coupé.":
-        "Brasseur installs these updates after each check, and as soon as a package is no longer in use. Nothing is installed while the Mac is asleep. Ignored and pinned packages, and those that need the administrator password, are never upgraded automatically. After a failure, Brasseur tries again 6 hours later, or 15 minutes later if the download was cut off.",
+    "Sauf les paquets ignorés, épinglés ou qui demandent le mot de passe administrateur.":
+        "Except ignored or pinned packages, and those that need the administrator password.",
     "Fermer puis relancer les apps ouvertes": "Quit and relaunch open apps",
-    "Brasseur vous demande votre accord avant de fermer une app. Si vous décochez cette option, les apps ouvertes ne sont pas mises à jour.":
-        "Brasseur asks you before quitting an app. If you turn this option off, open apps are not upgraded.",
+    "Brasseur vous demande toujours avant de fermer une app. Option désactivée : les apps ouvertes ne sont pas mises à jour.":
+        "Brasseur always asks before quitting an app. When off, open apps are not upgraded.",
     "Redémarrer un service après sa mise à jour": "Restart a service after upgrading it",
-    "Un service est un programme que brew services fait tourner en arrière-plan, comme une base de données.":
-        "A service is a program that brew services runs in the background, such as a database.",
+    "Sans redémarrage, un service continue de tourner avec l'ancienne version.":
+        "Without a restart, a service keeps running the old version.",
     "Application": "Application",
     "Afficher l'icône dans le Dock": "Show icon in the Dock",
     "Ouvrir la fenêtre au lancement": "Open the window at launch",
     "Lancer à l'ouverture de session": "Launch at login",
     "Paquets ignorés": "Ignored packages",
-    "Aucun. Pour ignorer les mises à jour d'un paquet, faites un clic droit sur sa ligne et choisissez « Ignorer les mises à jour ».":
-        "None. To ignore a package's updates, right-click its row and choose “Ignore Updates”.",
+    "Aucun. Pour ignorer les mises à jour d'un paquet : clic droit sur sa ligne, puis « Ignorer les mises à jour ».":
+        "None. To ignore a package's updates: right-click its row, then “Ignore Updates”.",
     "Retirer": "Remove",
-    "Homebrew": "Homebrew",
     "Télécharger les icônes depuis le site des projets": "Download icons from project websites",
-    "Quand l'icône d'une app n'est pas sur le Mac, Brasseur la prend sur le site du projet.": "When an app's icon isn't on the Mac, Brasseur gets it from the project's website.",
+    "Vie privée : chaque site reçoit une demande de votre Mac. Option désactivée : une icône générique.":
+        "Privacy: each website receives a request from your Mac. When off: a generic icon.",
 
     // Confirmation avant de mettre à jour des paquets utilisés
     "Un des paquets à mettre à jour est utilisé en ce moment": "One of the packages to upgrade is in use",

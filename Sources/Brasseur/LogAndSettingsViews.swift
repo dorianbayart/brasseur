@@ -122,7 +122,7 @@ struct SettingsView: View {
                     Text(tr("Une fois par jour")).tag(24.0)
                 }
                 .disabled(!model.autoCheck)
-                Toggle(tr("Afficher une notification quand des mises à jour sont disponibles ou installées"),
+                Toggle(tr("Notifier les mises à jour disponibles et installées"),
                        isOn: $model.notifyNewUpdates)
             }
             Section(tr("Mise à jour")) {
@@ -130,15 +130,15 @@ struct SettingsView: View {
                 // (et non dans une ligne à part, séparée par un filet).
                 Toggle(isOn: $model.autoUpgrade) {
                     Text(tr("Mettre à jour automatiquement les paquets non utilisés"))
-                    Text(tr("Brasseur installe ces mises à jour après chaque vérification, et dès qu'un paquet n'est plus utilisé. Rien n'est installé pendant que le Mac est en veille. Les paquets ignorés, épinglés ou qui demandent le mot de passe administrateur ne sont jamais mis à jour automatiquement. Après un échec, Brasseur réessaie 6 heures plus tard, ou 15 minutes plus tard si le téléchargement a été coupé."))
+                    Text(tr("Sauf les paquets ignorés, épinglés ou qui demandent le mot de passe administrateur."))
                 }
                 Toggle(isOn: $model.quitAndRelaunch) {
                     Text(tr("Fermer puis relancer les apps ouvertes"))
-                    Text(tr("Brasseur vous demande votre accord avant de fermer une app. Si vous décochez cette option, les apps ouvertes ne sont pas mises à jour."))
+                    Text(tr("Brasseur vous demande toujours avant de fermer une app. Option désactivée : les apps ouvertes ne sont pas mises à jour."))
                 }
                 Toggle(isOn: $model.restartServices) {
                     Text(tr("Redémarrer un service après sa mise à jour"))
-                    Text(tr("Un service est un programme que brew services fait tourner en arrière-plan, comme une base de données."))
+                    Text(tr("Sans redémarrage, un service continue de tourner avec l'ancienne version."))
                 }
             }
             Section(tr("Application")) {
@@ -148,12 +148,12 @@ struct SettingsView: View {
                     get: { model.launchAtLogin }, set: { model.launchAtLogin = $0 }))
                 Toggle(isOn: $icons.downloadSiteIcons) {
                     Text(tr("Télécharger les icônes depuis le site des projets"))
-                    Text(tr("Quand l'icône d'une app n'est pas sur le Mac, Brasseur la prend sur le site du projet."))
+                    Text(tr("Vie privée : chaque site reçoit une demande de votre Mac. Option désactivée : une icône générique."))
                 }
             }
             Section(tr("Paquets ignorés")) {
                 if model.ignored.isEmpty {
-                    Text(tr("Aucun. Pour ignorer les mises à jour d'un paquet, faites un clic droit sur sa ligne et choisissez « Ignorer les mises à jour »."))
+                    Text(tr("Aucun. Pour ignorer les mises à jour d'un paquet : clic droit sur sa ligne, puis « Ignorer les mises à jour »."))
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(model.ignored.sorted(), id: \.self) { id in
@@ -167,9 +167,13 @@ struct SettingsView: View {
                     }
                 }
             }
-            if let runner = model.runner {
-                Section(tr("Homebrew")) {
-                    LabeledContent("brew", value: runner.brewPath)
+            Section(tr("À propos")) {
+                LabeledContent(tr("Version"), value: AppDelegate.version)
+                if let runner = model.runner {
+                    LabeledContent("Homebrew", value: runner.brewPath)
+                }
+                if let url = HelpCommands.siteURL(en: "/", fr: "/fr/") {
+                    Link(tr("Site de Brasseur"), destination: url)
                 }
             }
         }

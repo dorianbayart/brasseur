@@ -127,6 +127,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(action(tr("Ouvrir Brasseur")) { AppDelegate.showMainWindow() })
+        menu.addItem(action(tr("À propos de Brasseur")) { AppDelegate.showAbout() })
         menu.addItem(action(tr("Réglages…")) { AppDelegate.showSettings() })
         menu.addItem(action(tr("Quitter Brasseur")) { NSApp.terminate(nil) })
     }

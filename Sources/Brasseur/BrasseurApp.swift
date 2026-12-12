@@ -19,6 +19,10 @@ struct BrasseurApp: App {
         .defaultSize(width: 1280, height: 820)
         .defaultLaunchBehavior(UserDefaults.standard.object(forKey: "openWindowAtLaunch") as? Bool == false ? .suppressed : .presented)
         .commands {
+            // À propos : le même panneau que depuis le menu de la barre des menus (sous-titre traduit).
+            CommandGroup(replacing: .appInfo) {
+                Button(tr("À propos de Brasseur")) { AppDelegate.showAbout() }
+            }
             WindowCommands()
             HelpCommands()
             CommandMenu("Brew") {
@@ -102,6 +106,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let menu = NSApp.windowsMenu, let index = menu.items.firstIndex(where: { $0.title == "Brasseur" }) {
             menu.performActionForItem(at: index)
         }
+    }
+
+    /// Version affichée à l'utilisateur (posée par la CI depuis le tag de la release).
+    static var version: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+    }
+
+    /// Panneau « À propos » standard de macOS : icône, nom et version. Le sous-titre remplace celui
+    /// d'Info.plist, qui n'est pas traduit.
+    @MainActor static func showAbout() {
+        NSApp.activate()
+        NSApp.orderFrontStandardAboutPanel(options: [
+            NSApplication.AboutPanelOptionKey(rawValue: "Copyright"): tr("Homebrew en pilote automatique"),
+        ])
     }
 
     /// Ouvre les réglages par leur entrée du menu de l'app (⌘,), comme le ferait SettingsLink.
@@ -196,8 +214,13 @@ struct HelpCommands: Commands {
         }
     }
 
+    /// Page du site dans la langue de l'app.
+    static func siteURL(en: String, fr: String) -> URL? {
+        URL(string: site + (L10n.isFrench ? fr : en))
+    }
+
     private static func open(en: String, fr: String) {
-        guard let url = URL(string: site + (L10n.isFrench ? fr : en)) else { return }
+        guard let url = siteURL(en: en, fr: fr) else { return }
         NSWorkspace.shared.open(url)
     }
 }
