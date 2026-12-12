@@ -24,7 +24,7 @@ struct CommandResult: Sendable {
         let text = stderr.isEmpty ? stdoutString : stderr
         let lines = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         let errors = lines.filter { $0.hasPrefix("Error") || $0.hasPrefix("fatal") || $0.contains("Could not resolve") }
-        return (errors.last ?? lines.last ?? tr("Code de sortie %d", Int(status)))
+        return (errors.last ?? lines.last ?? tr("brew s'est arrêté avec le code d'erreur %d", Int(status)))
     }
 }
 
@@ -203,7 +203,7 @@ final class BrewRunner: @unchecked Sendable {
         let first = await run(args, extraEnv: extraEnv, cancellable: isCancellable,
                               password: password, priority: priority, onLine: onLine)
         guard !first.ok, !first.cancelled, !first.timedOut, Self.isBusyImageFailure(first) else { return first }
-        onLine?(tr("Image disque occupée : nouvel essai dans 20 s…"), false)
+        onLine?(tr("Image disque occupée : nouvel essai dans 20 secondes…"), false)
         let epoch = currentCancelEpoch
         try? await Task.sleep(for: .seconds(20))
         guard epoch == currentCancelEpoch else { return first }   // « Arrêter » pendant l'attente

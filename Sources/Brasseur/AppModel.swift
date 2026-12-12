@@ -19,7 +19,6 @@ final class AppModel: ObservableObject {
     @Published private(set) var isOnline = true
     @Published private(set) var currentTask: String?
     @Published private(set) var pendingTasks: [String] = []
-    @Published private(set) var log: [LogLine] = []
     @Published private(set) var lastCheck: Date?
     @Published private(set) var lastCheckError: String?
     @Published var lastOperationError: String?
@@ -50,10 +49,11 @@ final class AppModel: ObservableObject {
 
     static let checkLabel = tr("Recherche de mises à jour (brew update)")
     static func installLabel(_ name: String) -> String { tr("Installation de %@", name) }
+    static let doctorLabel = tr("Diagnostic de Homebrew (brew doctor)")
 
     /// Texte de la demande de mot de passe : quelle(s) app(s), et de quelle version vers laquelle.
     static func upgradeDescription(_ p: BrewPackage) -> String {
-        tr("Mise à jour de %@", p.title) + "\n" + "\(p.installedVersion) → \(p.latestVersion)"
+        tr("Mise à jour de %@", p.title) + "\n" + p.versionChange
     }
 
     static func upgradeDescription(_ list: [BrewPackage]) -> String {
@@ -150,7 +150,7 @@ final class AppModel: ObservableObject {
         started = true
         applyDockPolicy()
         guard runner != nil else {
-            loadError = tr("Homebrew est introuvable (ni /opt/homebrew/bin/brew ni /usr/local/bin/brew).")
+            loadError = tr("Homebrew n'est pas installé sur ce Mac (ni dans /opt/homebrew, ni dans /usr/local). Installez-le depuis brew.sh, puis relancez Brasseur.")
             return
         }
 
@@ -199,7 +199,8 @@ final class AppModel: ObservableObject {
         guard online != isOnline else { return }
         let cameBack = online && !isOnline
         isOnline = online
-        appendLog(online ? .info : .error, online ? tr("Réseau disponible.") : tr("Réseau indisponible : vérifications en pause."))
+        appendLog(online ? .info : .error, online ? tr("Connexion réseau rétablie.")
+                  : tr("Pas de connexion réseau : les vérifications reprendront à son retour."))
         if cameBack {
             Task {
                 try? await Task.sleep(for: .seconds(5))
@@ -263,7 +264,7 @@ final class AppModel: ObservableObject {
         guard SystemPower.isFullyAwake else {
             if !deferredWhileAsleep {
                 deferredWhileAsleep = true
-                appendLog(.info, tr("Mac en veille : mise à jour automatique reportée à son réveil."))
+                appendLog(.info, tr("Le Mac est en veille : la mise à jour automatique attendra son réveil."))
             }
             return
         }
@@ -304,7 +305,7 @@ final class AppModel: ObservableObject {
             do {
                 try runner.launchSelfUpgrade(cask: p.name, appPath: Self.ownAppPath, log: log)
             } catch {
-                self.appendLog(.error, tr("Mise à jour de Brasseur impossible : %@", error.localizedDescription))
+                self.appendLog(.error, tr("Brasseur n'a pas pu se mettre à jour : %@", error.localizedDescription))
                 return
             }
             self.appendLog(.info, tr("Brasseur se ferme pour se mettre à jour, puis se relance."))
@@ -319,11 +320,11 @@ final class AppModel: ObservableObject {
         if text.contains("status=0") {
             defaults.removeObject(forKey: Keys.selfUpdateAttempt)
             let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
-            appendLog(.success, tr("Brasseur a été mis à jour : version %@.", version))
+            appendLog(.success, tr("Brasseur a été mis à jour en version %@.", version))
         } else {
             let lines = text.split(separator: "\n").map(String.init).filter { !$0.hasPrefix("status=") }
             let reason = lines.last(where: { $0.hasPrefix("Error") }) ?? lines.last ?? "?"
-            appendLog(.error, tr("La mise à jour de Brasseur a échoué : %@. Nouvel essai dans 6 h.", reason))
+            appendLog(.error, tr("La mise à jour de Brasseur a échoué : %@. Nouvel essai dans 6 heures.", reason))
         }
     }
 
@@ -343,7 +344,7 @@ final class AppModel: ObservableObject {
         if !isOnline {
             lastAttemptFailed = true
             lastCheckError = tr("Hors ligne")
-            appendLog(.error, tr("Pas de réseau : brew update reporté."))
+            appendLog(.error, tr("Pas de connexion réseau : vérification reportée."))
         } else {
             let result = await runner.run(["update"], timeout: 300, cancellable: true,
                                          priority: automatic ? .background : .utility, onLine: logSink)
@@ -355,7 +356,7 @@ final class AppModel: ObservableObject {
             } else {
                 lastAttemptFailed = true
                 lastCheckError = result.failureSummary
-                appendLog(.error, tr("brew update a échoué : %@. Nouvel essai dans 15 min.", result.failureSummary))
+                appendLog(.error, tr("La vérification (brew update) a échoué : %@. Nouvel essai dans 15 minutes.", result.failureSummary))
             }
         }
         await reload(priority: automatic ? .background : .utility)
@@ -374,7 +375,7 @@ final class AppModel: ObservableObject {
         async let services = runner.run(["services", "list", "--json"], timeout: 60, priority: priority)
         let (i, o, s) = await (info, outdated, services)
         guard i.ok else {
-            loadError = tr("Impossible de lire les paquets : %@", i.failureSummary)
+            loadError = tr("Brasseur n'arrive pas à lire la liste des paquets installés : %@", i.failureSummary)
             appendLog(.error, loadError!)
             return
         }
@@ -402,7 +403,7 @@ final class AppModel: ObservableObject {
             loadError = nil
             updateBadge()
         case .failure(let error):
-            loadError = tr("Réponse de brew illisible : %@", error.localizedDescription)
+            loadError = tr("brew a répondu dans un format que Brasseur ne comprend pas : %@", error.localizedDescription)
             appendLog(.error, loadError!)
         }
     }
@@ -477,17 +478,50 @@ final class AppModel: ObservableObject {
 
     enum UpgradeSelection {
         case ids(Set<String>)
+        /// Ces paquets-là, sauf ceux qui sont utilisés au moment de la mise à jour.
+        case idsExceptInUse(Set<String>)
         case all
         case allExceptInUse
         case automatic
     }
 
-    func upgrade(_ selection: UpgradeSelection, label: String? = nil) {
-        Task { @MainActor in await self.requestUpgrade(selection, label: label) }
+    /// Ce que la mise à jour fait à un paquet utilisé.
+    enum InUseEffect { case closesApp, restartsService, replacedWhileRunning }
+
+    /// Effet de la mise à jour sur un paquet utilisé, ou nil si elle ne dérange rien : paquet non utilisé,
+    /// Brasseur lui-même (il se relance seul), ou app ouverte laissée de côté (option « fermer et relancer » coupée).
+    /// Suit les mêmes règles que performUpgrade.
+    func inUseEffect(_ p: BrewPackage) -> InUseEffect? {
+        guard p.inUse, !isSelf(p) else { return nil }
+        if p.kind == .cask, !runningApps(for: p).isEmpty { return quitAndRelaunch ? .closesApp : nil }
+        if p.kind == .formula, p.serviceRunning, restartServices, (p.serviceUser ?? NSUserName()) == NSUserName() {
+            return .restartsService
+        }
+        return .replacedWhileRunning
+    }
+
+    /// Paquets utilisés que cette mise à jour dérangerait, d'après l'état actuel des processus,
+    /// et la même mise à jour sans les paquets utilisés.
+    func inUseImpact(of selection: UpgradeSelection) -> (total: Int, affected: [BrewPackage], safe: UpgradeSelection, safeCount: Int) {
+        refreshUsage()
+        let list = resolve(selection)
+        let safe: UpgradeSelection
+        switch selection {
+        case .ids(let ids), .idsExceptInUse(let ids): safe = .idsExceptInUse(ids)
+        case .all, .allExceptInUse: safe = .allExceptInUse
+        case .automatic: safe = .automatic
+        }
+        return (list.count, list.filter { inUseEffect($0) != nil }, safe, resolve(safe).count)
+    }
+
+    /// - Parameter approvedInUse: paquets utilisés que la personne a accepté de déranger dans la confirmation
+    ///   (app fermée puis relancée, service redémarré). Aucun autre paquet utilisé ne sera dérangé.
+    func upgrade(_ selection: UpgradeSelection, approvedInUse: Set<String> = [], label: String? = nil) {
+        Task { @MainActor in await self.requestUpgrade(selection, approvedInUse: approvedInUse, label: label) }
     }
 
     /// Demande le mot de passe tout de suite si des apps « admin » sont concernées, puis met en file.
-    private func requestUpgrade(_ selection: UpgradeSelection, label: String?) async {
+    private func requestUpgrade(_ selection: UpgradeSelection, approvedInUse: Set<String>, label: String?) async {
         var excluded = Set<String>()
         var adminPassword: String?
         if case .automatic = selection {} else {
@@ -505,58 +539,77 @@ final class AppModel: ObservableObject {
         let title: String
         switch selection {
         case .ids(let ids):
-            let names = packages.filter { ids.contains($0.id) }.map(\.name)
+            let names = packages.filter { ids.contains($0.id) }.map(\.title)
             title = label ?? (names.count == 1 ? tr("Mise à jour de %@", names[0]) : tr("Mise à jour de %d paquets", names.count))
-        case .all: title = label ?? tr("Mise à jour de tout")
-        case .allExceptInUse: title = label ?? tr("Mise à jour de tout sauf les paquets utilisés")
+        case .idsExceptInUse:
+            let names = resolve(selection).map(\.title)
+            title = label ?? (names.count == 1 ? tr("Mise à jour de %@", names[0]) : tr("Mise à jour de %d paquets", names.count))
+        case .all: title = label ?? tr("Mise à jour de tous les paquets")
+        case .allExceptInUse: title = label ?? tr("Mise à jour des paquets non utilisés")
         case .automatic: title = label ?? tr("Mise à jour automatique des paquets non utilisés")
         }
         let expected = Set(resolve(selection).map(\.id)).subtracting(excluded)
         guard !expected.isEmpty else { return }
         queuedIDs.formUnion(expected)
         enqueue(title) {
-            await self.performUpgrade(selection, expected: expected, excluded: excluded, adminPassword: adminPassword)
+            await self.performUpgrade(selection, expected: expected, excluded: excluded,
+                                      approvedInUse: approvedInUse, adminPassword: adminPassword)
         }
     }
 
     private func resolve(_ selection: UpgradeSelection) -> [BrewPackage] {
         switch selection {
         case .ids(let ids): return outdatedPackages.filter { ids.contains($0.id) && !$0.pinned }
+        case .idsExceptInUse(let ids): return outdatedPackages.filter { ids.contains($0.id) && !$0.pinned && !$0.inUse }
         case .all: return pendingPackages
         case .allExceptInUse: return pendingPackages.filter { !$0.inUse }
         case .automatic: return autoEligiblePackages
         }
     }
 
-    private func performUpgrade(_ selection: UpgradeSelection, expected: Set<String>,
-                                excluded: Set<String> = [], adminPassword: String? = nil) async {
+    private func performUpgrade(_ selection: UpgradeSelection, expected: Set<String>, excluded: Set<String> = [],
+                                approvedInUse: Set<String> = [], adminPassword: String? = nil) async {
         queuedIDs.subtract(expected)
         guard let runner else { return }
         guard isOnline else {
             if case .automatic = selection { return }
-            fail(tr("Pas de réseau : impossible de télécharger les mises à jour."))
+            fail(tr("Pas de connexion réseau : impossible de télécharger les mises à jour."))
             return
         }
         refreshUsage()
-        let list = resolve(selection).filter { !excluded.contains($0.id) }
+        var list = resolve(selection).filter { !excluded.contains($0.id) }
+        // L'accord vaut pour ce que la confirmation a montré : un paquet utilisé depuis (app ouverte pendant
+        // l'attente dans la file, par exemple) n'est ni fermé ni redémarré sans nouvelle question.
+        let usedSince = list.filter { inUseEffect($0) != nil && !approvedInUse.contains($0.id) }
+        if !usedSince.isEmpty {
+            appendLog(.info, tr("Pas mis à jour, car utilisés depuis que vous avez lancé la mise à jour : %@",
+                                usedSince.map(\.title).joined(separator: ", ")))
+            let ids = Set(usedSince.map(\.id))
+            list.removeAll { ids.contains($0.id) }
+        }
         let isAutomatic: Bool
         if case .automatic = selection { isAutomatic = true } else { isAutomatic = false }
         let protectInUse: Bool
         switch selection {
-        case .allExceptInUse, .automatic: protectInUse = true
+        case .allExceptInUse, .automatic, .idsExceptInUse: protectInUse = true
         default: protectInUse = false
         }
         if protectInUse {
-            let skipped = pendingPackages.filter(\.inUse)
+            let skipped: [BrewPackage]
+            if case .idsExceptInUse(let ids) = selection {
+                skipped = outdatedPackages.filter { ids.contains($0.id) && $0.inUse }
+            } else {
+                skipped = pendingPackages.filter(\.inUse)
+            }
             if !skipped.isEmpty {
-                appendLog(.info, tr("Laissés de côté car utilisés : %@", skipped.map(\.name).joined(separator: ", ")))
+                appendLog(.info, tr("Pas mis à jour, car utilisés en ce moment : %@", skipped.map(\.title).joined(separator: ", ")))
             }
         }
         if isAutomatic {
             let admin = pendingPackages.filter { $0.needsAdmin && !$0.inUse }
             if !admin.isEmpty {
-                appendLog(.info, tr("Laissés de côté car ils demandent le mot de passe administrateur : %@",
-                                   admin.map(\.name).joined(separator: ", ")))
+                appendLog(.info, tr("Pas mis à jour automatiquement, car ils demandent le mot de passe administrateur : %@",
+                                   admin.map(\.title).joined(separator: ", ")))
             }
         }
         guard !list.isEmpty else {
@@ -581,7 +634,7 @@ final class AppModel: ObservableObject {
             let apps = runningApps(for: cask)
             guard !apps.isEmpty else { continue }
             if !quitAndRelaunch {
-                appendLog(.info, tr("%@ est ouvert : mise à jour reportée (option « fermer et relancer » désactivée).", cask.title))
+                appendLog(.info, tr("%@ est ouvert : il n'est pas mis à jour, car l'option « Fermer puis relancer les apps ouvertes » est décochée dans les réglages.", cask.title))
                 casks.removeAll { $0.id == cask.id }
                 continue
             }
@@ -589,7 +642,7 @@ final class AppModel: ObservableObject {
             if await quit(apps) {
                 relaunch.append(contentsOf: apps.compactMap(\.bundleURL))
             } else {
-                appendLog(.error, tr("%@ ne s'est pas fermé (fenêtre de confirmation ?) : mise à jour annulée pour ce paquet.", cask.title))
+                appendLog(.error, tr("%@ ne s'est pas fermé, peut-être parce qu'il attend une réponse dans une de ses fenêtres : il n'a pas été mis à jour.", cask.title))
                 failures.append(cask.name)
                 casks.removeAll { $0.id == cask.id }
             }
@@ -629,7 +682,7 @@ final class AppModel: ObservableObject {
                         appendLog(.error, r.failureSummary)
                     } else if text.contains("sudo") || text.contains("password") || text.contains("askpass") {
                         learnedAdmin.insert(cask.id)
-                        appendLog(.info, tr("%@ demande le mot de passe administrateur : il ne sera plus mis à jour automatiquement.", cask.name))
+                        appendLog(.info, tr("%@ demande le mot de passe administrateur : il ne sera plus mis à jour automatiquement.", cask.title))
                     } else {
                         appendLog(.error, r.failureSummary)
                     }
@@ -638,7 +691,7 @@ final class AppModel: ObservableObject {
                 // Les apps « admin » avec le mot de passe saisi au moment du clic, une par une.
                 for cask in casks where cask.needsAdmin && gen == generation {
                     guard let adminPassword else {
-                        appendLog(.info, tr("%@ demande le mot de passe administrateur : non mis à jour.", cask.name))
+                        appendLog(.info, tr("%@ n'a pas été mis à jour : il demande le mot de passe administrateur.", cask.title))
                         failures.append(cask.name)
                         continue
                     }
@@ -666,11 +719,11 @@ final class AppModel: ObservableObject {
         if restartServices {
             for f in formulae where f.serviceRunning {
                 if let user = f.serviceUser, user != NSUserName() {
-                    appendLog(.info, tr("Service %@ lancé par %@ : à redémarrer à la main (sudo brew services restart %@).", f.name, user, f.name))
+                    appendLog(.info, tr("Le service %@ a été démarré par l'utilisateur %@ : redémarrez-le vous-même avec sudo brew services restart %@.", f.name, user, f.name))
                     continue
                 }
                 let r = await runner.run(["services", "restart", f.name], timeout: 120, onLine: logSink)
-                if !r.ok { appendLog(.error, tr("Redémarrage du service %@ : %@", f.name, r.failureSummary)) }
+                if !r.ok { appendLog(.error, tr("Le service %@ n'a pas redémarré : %@", f.name, r.failureSummary)) }
             }
         }
 
@@ -684,20 +737,27 @@ final class AppModel: ObservableObject {
             }
             if notifyNewUpdates, !succeeded.isEmpty { notifyAutoUpgrade(succeeded, failed: failedNames.count) }
         }
-        let handled = list.count - (selfPackage == nil ? 0 : 1)
+        // Les paquets vraiment mis à jour : une app ouverte laissée de côté n'est pas comptée.
+        let upgraded = succeeded.count
+        /// Noms affichés (« Docker Desktop ») des paquets en échec, à partir de leurs identifiants brew.
+        func titles(_ names: Set<String>) -> String {
+            list.filter { names.contains($0.name) }.map(\.title).sorted().joined(separator: ", ")
+        }
         if failedNames.isEmpty {
-            if handled > 0 { appendLog(.success, tr("Terminé : %d paquet(s) traité(s).", handled)) }
+            if upgraded > 0 {
+                appendLog(.success, trn(upgraded, "Terminé : %d paquet mis à jour.", "Terminé : %d paquets mis à jour."))
+            }
         } else if isAutomatic {
             let cut = failedNames.intersection(cutDownloads)
             let others = failedNames.subtracting(cutDownloads)
             if !cut.isEmpty {
-                appendLog(.error, tr("Téléchargement coupé pour : %@. Nouvel essai dans 15 min.", cut.sorted().joined(separator: ", ")))
+                appendLog(.error, tr("Le téléchargement a été coupé pour : %@. Nouvel essai dans 15 minutes.", titles(cut)))
             }
             if !others.isEmpty {
-                appendLog(.error, tr("Mise à jour automatique en échec pour : %@. Nouvel essai dans 6 h.", others.sorted().joined(separator: ", ")))
+                appendLog(.error, tr("La mise à jour automatique a échoué pour : %@. Nouvel essai dans 6 heures.", titles(others)))
             }
         } else {
-            fail(tr("Échec pour : %@. Détails dans le journal.", failedNames.sorted().joined(separator: ", ")))
+            fail(tr("La mise à jour a échoué pour : %@.", titles(failedNames)))
         }
         if let selfPackage, gen == generation { startSelfUpdate(selfPackage) }
     }
@@ -738,12 +798,12 @@ final class AppModel: ObservableObject {
     private func enqueueInstall(_ kind: PackageKind, _ name: String, policy: BrewRunner.PasswordPolicy) {
         enqueue(Self.installLabel(name)) {
             guard let runner = self.runner else { return }
-            guard self.isOnline else { self.fail(tr("Pas de réseau : installation impossible.")); return }
+            guard self.isOnline else { self.fail(tr("Pas de connexion réseau : installation impossible.")); return }
             let r = await runner.runRetryingBusyImage(["install", kind.flag, "--yes", name], cancellable: true,
                                                       password: policy, onLine: self.logSink)
             await self.reload()
             if r.ok { self.appendLog(.success, tr("%@ est installé.", name)) }
-            else { self.fail(tr("Installation de %@ : %@", name, r.failureSummary)) }
+            else { self.fail(tr("L'installation de %@ a échoué : %@", name, r.failureSummary)) }
         }
     }
 
@@ -761,28 +821,29 @@ final class AppModel: ObservableObject {
     }
 
     private func enqueueUninstall(_ p: BrewPackage, zap: Bool, policy: BrewRunner.PasswordPolicy) {
-        enqueue(tr("Désinstallation de %@", p.name)) {
+        enqueue(tr("Désinstallation de %@", p.title)) {
             guard let runner = self.runner else { return }
             var args = ["uninstall", p.kind.flag]
             if zap && p.kind == .cask { args.append("--zap") }
             let r = await runner.run(args + [p.name], cancellable: true,
                                      password: policy, onLine: self.logSink)
             await self.reload()
-            if r.ok { self.appendLog(.success, tr("%@ est désinstallé.", p.name)) }
-            else { self.fail(tr("Désinstallation de %@ : %@", p.name, r.failureSummary)) }
+            if r.ok { self.appendLog(.success, tr("%@ est désinstallé.", p.title)) }
+            else { self.fail(tr("La désinstallation de %@ a échoué : %@", p.title, r.failureSummary)) }
         }
     }
 
     /// - Parameter automatic: nettoyage hebdomadaire, en tâche de fond et sans jamais demander de mot de passe.
     func cleanup(automatic: Bool = false) {
-        enqueue(automatic ? tr("Nettoyage hebdomadaire (brew cleanup)") : tr("Nettoyage (brew cleanup)")) {
+        enqueue(automatic ? tr("Suppression hebdomadaire des anciennes versions (brew cleanup)")
+                          : tr("Suppression des anciennes versions (brew cleanup)")) {
             guard let runner = self.runner else { return }
             self.refreshUsage()
             let r = await runner.run(["cleanup"], extraEnv: self.inUseCleanupProtection(), cancellable: true,
-                                     password: automatic ? .denied : .prompt(operation: tr("Nettoyage (brew cleanup)")),
+                                     password: automatic ? .denied : .prompt(operation: tr("Suppression des anciennes versions (brew cleanup)")),
                                      priority: automatic ? .background : .utility, onLine: self.logSink)
             let freed = r.stdoutString.split(separator: "\n").last { $0.contains("freed approximately") }
-            self.appendLog(r.ok ? .success : .error, r.ok ? (freed.map(String.init) ?? tr("Nettoyage terminé.")) : r.failureSummary)
+            self.appendLog(r.ok ? .success : .error, r.ok ? (freed.map(String.init) ?? tr("Anciennes versions supprimées.")) : r.failureSummary)
             if r.ok, !automatic { self.defaults.set(Date(), forKey: Keys.lastCleanup) }
             // Les anciennes versions des formules ont pu disparaître : leurs tailles sont recalculées.
             if r.ok {
@@ -798,20 +859,20 @@ final class AppModel: ObservableObject {
 
     /// brew doctor : vérification de l'installation Homebrew. Le résultat s'affiche dans le journal.
     func doctor() {
-        UserDefaults.standard.set(SidebarItem.log.rawValue, forKey: "section")
-        enqueue(tr("Diagnostic (brew doctor)")) {
+        WindowState.shared.section = .log
+        enqueue(Self.doctorLabel) {
             guard let runner = self.runner else { return }
             let r = await runner.run(["doctor"], timeout: 300, cancellable: true, onLine: self.logSink)
             if r.cancelled { return }
             let text = r.stderr + "\n" + r.stdoutString
             let warnings = text.split(separator: "\n").filter { $0.hasPrefix("Warning:") }.count
             if r.status == 0 {
-                self.appendLog(.success, tr("brew doctor : aucun problème détecté."))
+                self.appendLog(.success, tr("brew doctor n'a trouvé aucun problème."))
             } else if warnings > 0 {
-                self.appendLog(.error, trn(warnings, "brew doctor : %d avertissement, détails ci-dessus.",
-                                           "brew doctor : %d avertissements, détails ci-dessus."))
+                self.appendLog(.error, trn(warnings, "brew doctor a trouvé %d problème possible, décrit ci-dessus.",
+                                           "brew doctor a trouvé %d problèmes possibles, décrits ci-dessus."))
             } else {
-                self.appendLog(.error, tr("brew doctor : %@", r.failureSummary))
+                self.appendLog(.error, tr("brew doctor a échoué : %@", r.failureSummary))
             }
         }
     }
@@ -902,7 +963,7 @@ final class AppModel: ObservableObject {
         generation += 1
         runner?.cancelAll()
         queuedIDs.removeAll()
-        appendLog(.error, tr("Opérations arrêtées à la demande."))
+        appendLog(.error, tr("Opérations arrêtées à votre demande."))
     }
 
     // MARK: Journal
@@ -913,12 +974,10 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Le journal vit dans LogStore : une ligne ajoutée ne publie aucun changement d'AppModel.
     func appendLog(_ kind: LogLine.Kind, _ text: String) {
-        log.append(LogLine(kind: kind, text: text))
-        if log.count > 5000 { log.removeFirst(log.count - 5000) }
+        LogStore.shared.append(LogLine(kind: kind, text: text))
     }
-
-    func clearLog() { log.removeAll() }
 
     private func fail(_ message: String) {
         lastOperationError = message
@@ -943,7 +1002,7 @@ final class AppModel: ObservableObject {
             do {
                 if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             } catch {
-                fail(tr("Ouverture à la connexion : %@", error.localizedDescription))
+                fail(tr("Impossible de régler le lancement à l'ouverture de session : %@", error.localizedDescription))
             }
             objectWillChange.send()
         }
@@ -956,15 +1015,17 @@ final class AppModel: ObservableObject {
     private func notifyAutoUpgrade(_ done: [BrewPackage], failed: Int) {
         let content = UNMutableNotificationContent()
         content.title = trn(done.count, "%d paquet mis à jour", "%d paquets mis à jour")
-        content.body = done.prefix(6).map(\.name).joined(separator: ", ")
-            + (done.count > 6 ? "…" : "") + (failed > 0 ? "\n" + tr("%d en échec, voir le journal.", failed) : "")
+        content.body = done.prefix(6).map(\.title).joined(separator: ", ")
+            + (done.count > 6 ? "…" : "")
+            + (failed > 0 ? "\n" + trn(failed, "%d paquet n'a pas pu être mis à jour : le journal de Brasseur explique pourquoi.",
+                                       "%d paquets n'ont pas pu être mis à jour : le journal de Brasseur explique pourquoi.") : "")
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
     }
 
     private func notify(_ fresh: [BrewPackage]) {
         let content = UNMutableNotificationContent()
         content.title = trn(fresh.count, "%d nouvelle mise à jour", "%d nouvelles mises à jour")
-        content.body = fresh.prefix(6).map { "\($0.name) \($0.installedVersion) → \($0.latestVersion)" }
+        content.body = fresh.prefix(6).map { "\($0.title) \($0.versionChange)" }
             .joined(separator: "\n") + (fresh.count > 6 ? "\n…" : "")
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request)

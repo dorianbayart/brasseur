@@ -1,26 +1,34 @@
 import AppKit
 import Combine
 
-/// Icône de la barre des menus : un clic ouvre le menu, un double-clic ouvre la fenêtre de Brasseur.
-/// (MenuBarExtra de SwiftUI ne distingue pas le double-clic, d'où cette version AppKit.)
+/// Icône de la barre des menus : le menu s'ouvre à l'appui, sans délai, comme les autres icônes de macOS.
+/// Le menu reste attaché à l'icône et se reconstruit juste avant chaque ouverture (menuNeedsUpdate).
+/// La fenêtre s'ouvre par l'entrée « Ouvrir Brasseur » du menu.
 @MainActor
-final class StatusItemController: NSObject {
+final class StatusItemController: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let menu = NSMenu()
     private var observation: AnyCancellable?
-    private var pendingMenu: DispatchWorkItem?
+    private var refreshScheduled = false
     private var model: AppModel { AppModel.shared }
 
     override init() {
         super.init()
-        if let button = item.button {
-            button.target = self
-            button.action = #selector(clicked(_:))
-            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-            button.imagePosition = .imageLeading
-        }
-        // objectWillChange précède la modification : la mise à jour se fait au tour suivant de la boucle.
+        item.button?.imagePosition = .imageLeading
+        menu.autoenablesItems = false
+        menu.delegate = self
+        item.menu = menu
+        // objectWillChange précède la modification : la mise à jour se fait au tour suivant de la boucle,
+        // une seule fois pour toutes les modifications d'un même tour (une file qui avance en publie plusieurs).
         observation = model.objectWillChange.sink { [weak self] _ in
-            DispatchQueue.main.async { self?.refreshButton() }
+            guard let self, !self.refreshScheduled else { return }
+            self.refreshScheduled = true
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self.refreshScheduled = false
+                    self.refreshButton()
+                }
+            }
         }
         refreshButton()
     }
@@ -46,88 +54,81 @@ final class StatusItemController: NSObject {
                 .baselineOffset: 0,
             ])
         }
-        button.toolTip = count > 0
-            ? trn(count, "%d mise à jour en attente", "%d mises à jour en attente")
-            : tr("Tout est à jour")
+        let summary = self.summary
+        button.toolTip = summary
+        // VoiceOver lit l'état, pas seulement le nom du symbole : « Brasseur, 4 mises à jour disponibles ».
+        var spoken = ["Brasseur", summary]
+        if let task = model.currentTask { spoken.append(tr("En cours : %@", task)) }
+        if !model.isOnline { spoken.append(tr("Hors ligne")) }
+        let label = spoken.joined(separator: ", ")
+        if button.accessibilityLabel() != label { button.setAccessibilityLabel(label) }
     }
 
-    // MARK: Clics
-
-    @objc private func clicked(_ sender: NSStatusBarButton) {
-        let event = NSApp.currentEvent
-        let isRight = event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
-        if isRight { pendingMenu?.cancel(); showMenu(); return }
-
-        if (event?.clickCount ?? 1) >= 2 {
-            // Double-clic : pas de menu, la fenêtre.
-            pendingMenu?.cancel()
-            pendingMenu = nil
-            AppDelegate.showMainWindow()
-            return
+    /// Mêmes mots que la fenêtre : des mises à jour « disponibles » (« en attente » veut dire « dans la file »).
+    /// Avant la lecture des paquets (ou si elle échoue, Homebrew absent par exemple), « Tout est à jour » serait faux.
+    private var summary: String {
+        if !model.loaded {
+            return model.loadError == nil ? tr("Lecture des paquets…") : tr("Impossible de lire les paquets")
         }
-        // Simple clic : le menu s'ouvre si aucun second clic ne suit (délai plafonné pour rester vif).
-        pendingMenu?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.showMenu() }
-        pendingMenu = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + min(NSEvent.doubleClickInterval, 0.3), execute: work)
-    }
-
-    private func showMenu() {
-        pendingMenu = nil
-        item.menu = buildMenu()
-        item.button?.performClick(nil)   // ouvre le menu attaché sous l'icône
-        item.menu = nil                  // sinon le prochain clic ouvrirait le menu sans passer par clicked(_:)
+        let count = model.pendingCount
+        return count > 0 ? trn(count, "%d mise à jour disponible", "%d mises à jour disponibles") : tr("Tout est à jour")
     }
 
     // MARK: Menu
 
-    private func buildMenu() -> NSMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
+    /// Appelé juste avant l'ouverture du menu : son contenu suit l'état du moment.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
         let pending = model.pendingPackages
 
-        menu.addItem(info(pending.isEmpty ? tr("Tout est à jour")
-                          : trn(pending.count, "%d mise à jour en attente", "%d mises à jour en attente")))
+        menu.addItem(info(summary))
         if let task = model.currentTask { menu.addItem(info(tr("En cours : %@", task))) }
         if !model.isOnline {
             menu.addItem(info(tr("Hors ligne : vérifications en pause")))
         } else if let error = model.lastCheckError {
-            menu.addItem(info(tr("Dernière vérification en échec : %@", error)))
+            menu.addItem(info(tr("La vérification a échoué : %@", error)))
         } else if let date = model.lastCheck {
-            menu.addItem(info(tr("Vérifié %@", relativeDate(date))))
+            menu.addItem(info(tr("Dernière vérification : %@", relativeDate(date))))
         }
 
         if !pending.isEmpty {
             menu.addItem(.separator())
             for p in pending.prefix(15) {
                 let id = p.id
-                menu.addItem(action("\(p.name)  \(p.installedVersion) → \(p.latestVersion)" + suffix(p)) {
-                    AppModel.shared.upgrade(.ids([id]))
+                // Un paquet utilisé (app ouverte, service, programme en cours) n'est jamais mis à jour
+                // sur un simple clic : une alerte dit ce qui sera fermé ou redémarré.
+                // Le nom affiché dans la fenêtre (« Docker Desktop », pas « docker-desktop ») et des versions courtes.
+                menu.addItem(action("\(p.title)  \(p.versionChange)" + suffix(p)) {
+                    UpgradeConfirmation.upgradeAskingIfNeeded(.ids([id]))
                 })
             }
-            if pending.count > 15 { menu.addItem(info(tr("… et %d autres", pending.count - 15))) }
+            if pending.count > 15 { menu.addItem(info(trn(pending.count - 15, "… et %d autre", "… et %d autres"))) }
             menu.addItem(.separator())
+            // Masqué à 0 (tout est utilisé) : une entrée toujours grisée n'apporte rien.
             let free = pending.filter { !$0.inUse }.count
-            let exceptInUse = action(tr("Tout mettre à jour sauf les paquets utilisés (%d)", free)) {
-                AppModel.shared.upgrade(.allExceptInUse)
+            if free > 0 {
+                menu.addItem(action(tr("Mettre à jour les paquets non utilisés (%d)", free)) {
+                    AppModel.shared.upgrade(.allExceptInUse)
+                })
             }
-            exceptInUse.isEnabled = free > 0
-            menu.addItem(exceptInUse)
-            menu.addItem(action(tr("Tout mettre à jour (%d)", pending.count)) { AppModel.shared.upgrade(.all) })
+            menu.addItem(action(tr("Tout mettre à jour (%d)", pending.count)) {
+                UpgradeConfirmation.upgradeAskingIfNeeded(.all)
+            })
         }
 
+        // Pas de raccourcis ici : quand Brasseur n'est pas l'app active, macOS ne lui transmet pas
+        // les touches tapées dans ce menu, et le raccourci affiché ne ferait rien.
         menu.addItem(.separator())
-        menu.addItem(action(tr("Rechercher des mises à jour")) { AppModel.shared.checkForUpdates() })
+        let check = action(tr("Rechercher les mises à jour")) { AppModel.shared.checkForUpdates() }
+        check.isEnabled = model.isOnline   // grisé hors ligne, comme dans la fenêtre (la raison est en haut du menu)
+        menu.addItem(check)
         if model.isBusy {
             menu.addItem(action(tr("Arrêter les opérations")) { AppModel.shared.cancelAll() })
         }
         menu.addItem(.separator())
-        menu.addItem(action(tr("Ouvrir Brasseur…")) { AppDelegate.showMainWindow() })
+        menu.addItem(action(tr("Ouvrir Brasseur")) { AppDelegate.showMainWindow() })
         menu.addItem(action(tr("Réglages…")) { AppDelegate.showSettings() })
-        let quit = action(tr("Quitter Brasseur")) { NSApp.terminate(nil) }
-        quit.keyEquivalent = "q"
-        menu.addItem(quit)
-        return menu
+        menu.addItem(action(tr("Quitter Brasseur")) { NSApp.terminate(nil) })
     }
 
     /// Mêmes étiquettes que dans la fenêtre, pour savoir pourquoi un paquet n'est pas mis à jour seul.

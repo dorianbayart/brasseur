@@ -1,47 +1,140 @@
 import SwiftUI
 
-enum SidebarItem: String, Hashable {
+enum SidebarItem: String, Hashable, CaseIterable {
     case updates, installed, search, log
+
+    var title: String {
+        switch self {
+        case .updates: return tr("Mises à jour")
+        case .installed: return tr("Installés")
+        case .search: return tr("Rechercher")
+        case .log: return tr("Journal")
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .updates: return "arrow.down.circle"
+        case .installed: return "shippingbox"
+        case .search: return "magnifyingglass"
+        case .log: return "text.alignleft"
+        }
+    }
+
+    /// ⌘1 à ⌘4, dans l'ordre de la barre latérale.
+    var shortcut: KeyEquivalent {
+        switch self {
+        case .updates: return "1"
+        case .installed: return "2"
+        case .search: return "3"
+        case .log: return "4"
+        }
+    }
+
+    /// Sections qui ont un champ de recherche (⌘F) et un inspecteur.
+    var isSearchable: Bool { self == .installed || self == .search }
+    var hasInspector: Bool { self != .log }
+}
+
+/// État de la fenêtre principale partagé avec les menus : section affichée, inspecteur, demande de focus (⌘F).
+/// Une seule fenêtre principale, d'où un singleton.
+@MainActor
+final class WindowState: ObservableObject {
+    static let shared = WindowState()
+    private let defaults = UserDefaults.standard
+
+    @Published var section: SidebarItem {
+        didSet {
+            defaults.set(section.rawValue, forKey: "section")
+            collapsed = false
+        }
+    }
+    /// Choix de l'utilisateur : afficher l'inspecteur quand une ligne est choisie.
+    @Published var showInspector: Bool {
+        didSet { defaults.set(showInspector, forKey: "showInspector") }
+    }
+    /// La section affichée a exactement une ligne choisie, donc quelque chose à montrer dans l'inspecteur.
+    @Published var hasInspectedItem = false
+    /// Inspecteur replié par macOS faute de place (ou refermé en tirant son bord) : ce n'est pas un choix
+    /// enregistré. Il revient à la prochaine ligne choisie, au changement de section, ou par ⌃⌘I.
+    @Published private var collapsed = false
+    /// Incrémenté par ⌘F : la section affichée met le focus dans son champ de recherche.
+    @Published private(set) var searchFocusRequest = 0
+
+    private init() {
+        section = SidebarItem(rawValue: defaults.string(forKey: "section") ?? "") ?? .updates
+        showInspector = defaults.object(forKey: "showInspector") as? Bool ?? true
+    }
+
+    var inspectorVisible: Bool { section.hasInspector && showInspector && hasInspectedItem && !collapsed }
+
+    func toggleInspector() {
+        if inspectorVisible {
+            showInspector = false
+        } else {
+            revealInspector()
+        }
+    }
+
+    /// Double-clic ou Retour sur une ligne, ou ⌃⌘I : la personne veut voir l'inspecteur.
+    func revealInspector() {
+        showInspector = true
+        collapsed = false
+    }
+
+    /// Autre ligne choisie : un repli fait par macOS ne vaut que pour la ligne d'avant.
+    func selectionChanged() { collapsed = false }
+
+    func focusSearch() {
+        guard section.isSearchable else { return }
+        searchFocusRequest += 1
+    }
+
+    /// Présentation de l'inspecteur d'une section : visible seulement avec une ligne choisie.
+    /// macOS referme l'inspecteur par ce lien quand la fenêtre manque de place : ce repli ne touche pas
+    /// au choix enregistré (showInspector), que seuls le bouton de la barre d'outils et ⌃⌘I changent.
+    func inspectorBinding(hasItem: Bool) -> Binding<Bool> {
+        Binding(get: { self.showInspector && hasItem && !self.collapsed },
+                set: { shown in
+                    if shown { self.revealInspector() } else if self.showInspector && hasItem { self.collapsed = true }
+                })
+    }
 }
 
 struct MainView: View {
     @ObservedObject private var model = AppModel.shared
-    @AppStorage("section") private var storedSection: String = SidebarItem.updates.rawValue
+    @ObservedObject private var ui = WindowState.shared
     private var section: Binding<SidebarItem?> {
-        Binding(get: { SidebarItem(rawValue: storedSection) ?? .updates },
-                set: { storedSection = ($0 ?? .updates).rawValue })
+        Binding(get: { ui.section }, set: { ui.section = $0 ?? .updates })
     }
 
     var body: some View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
             List(selection: section) {
-                Label(tr("Mises à jour"), systemImage: "arrow.down.circle")
-                    .badge(model.pendingCount)
-                    .tag(SidebarItem.updates)
-                Label(tr("Installés"), systemImage: "shippingbox")
-                    .badge(model.packages.count)
-                    .tag(SidebarItem.installed)
-                Label(tr("Rechercher"), systemImage: "magnifyingglass")
-                    .tag(SidebarItem.search)
-                Label(tr("Journal"), systemImage: "text.alignleft")
-                    .tag(SidebarItem.log)
+                ForEach(SidebarItem.allCases, id: \.self) { item in
+                    Label(item.title, systemImage: item.systemImage)
+                        .badge(badge(item))
+                        .tag(item)
+                }
             }
-            .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 260)
+            // Dans cet ordre : posé après la largeur, le retrait du bouton la faisait oublier,
+            // et la barre latérale s'ouvrait à 140 points (« Mises à jo… » coupé).
             .toolbar(removing: .sidebarToggle)
+            .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 260)
         } detail: {
             VStack(spacing: 0) {
                 if let error = model.lastOperationError {
                     Banner(text: error, style: .error,
-                           onOpen: section.wrappedValue == .log ? nil : { storedSection = SidebarItem.log.rawValue },
+                           onOpen: ui.section == .log ? nil : { ui.section = .log },
                            onClose: { model.lastOperationError = nil })
                 }
                 if let error = model.loadError {
                     Banner(text: error, style: .error,
-                           onOpen: section.wrappedValue == .log ? nil : { storedSection = SidebarItem.log.rawValue },
+                           onOpen: ui.section == .log ? nil : { ui.section = .log },
                            onClose: nil)
                 }
                 Group {
-                    switch section.wrappedValue ?? .updates {
+                    switch ui.section {
                     case .updates: UpdatesView()
                     case .installed: InstalledView()
                     case .search: SearchView()
@@ -50,23 +143,41 @@ struct MainView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Divider()
-                StatusBar(showLog: { storedSection = SidebarItem.log.rawValue })
+                StatusBar(showLog: { ui.section = .log })
             }
         }
         .toolbar {
+            // Les mêmes boutons dans toutes les sections : rien ne se décale quand on change de section.
             ToolbarItemGroup {
                 Button {
                     model.checkForUpdates()
                 } label: {
-                    Label(tr("Rechercher des mises à jour"), systemImage: "arrow.clockwise")
+                    Label(tr("Rechercher les mises à jour"), systemImage: "arrow.clockwise")
                 }
-                .help(tr("brew update, puis relecture des paquets (⌘R)"))
+                .help(tr("Cherche les nouvelles versions avec brew update (⌘R)"))
                 .disabled(!model.isOnline)
                 SettingsLink {
                     Label(tr("Réglages"), systemImage: "gearshape")
                 }
                 .help(tr("Réglages de Brasseur (⌘,)"))
+                Button {
+                    ui.toggleInspector()
+                } label: {
+                    Label(ui.inspectorVisible ? tr("Masquer l'inspecteur") : tr("Afficher l'inspecteur"),
+                          systemImage: "sidebar.trailing")
+                }
+                .help(tr("Affiche ou masque les détails de la ligne choisie (⌃⌘I)"))
+                .disabled(!ui.section.hasInspector)
             }
+        }
+    }
+
+    private func badge(_ item: SidebarItem) -> Int {
+        switch item {
+        case .updates: return model.pendingCount
+        // Comme la liste par défaut : les apps et les formules installées à la main, sans les dépendances.
+        case .installed: return model.packages.filter { !$0.isDependency }.count
+        case .search, .log: return 0
         }
     }
 }
@@ -79,13 +190,18 @@ struct Banner: View {
     var onOpen: (() -> Void)?
     let onClose: (() -> Void)?
 
-    private var tint: Color { style == .error ? .orange : .blue }
+    /// Erreur = orange (la couleur des problèmes), information = bleu (ce que fait Brasseur).
+    private var tone: StatusTone { style == .error ? .problem : .activity }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: style == .error ? "exclamationmark.triangle.fill" : "info.circle.fill")
-                .foregroundStyle(tint)
+                .foregroundStyle(tone.ink)
+                .accessibilityLabel(style == .error ? tr("Erreur") : tr("Information"))
             Text(text).frame(maxWidth: .infinity, alignment: .leading)
+                // Sur le texte seulement : posée sur tout le bandeau, l'aide passait aussi aux boutons
+                // (VoiceOver annonçait « Cliquez pour ouvrir le journal » sur « Fermer »).
+                .help(onOpen == nil ? "" : tr("Cliquez pour ouvrir le journal"))
             if let onOpen {
                 Button(tr("Voir le journal"), action: onOpen).buttonStyle(.link)
             }
@@ -93,14 +209,16 @@ struct Banner: View {
                 Button(action: onClose) { Image(systemName: "xmark") }
                     .buttonStyle(.borderless)
                     .help(tr("Fermer"))
+                    .accessibilityLabel(tr("Fermer"))
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(tint.opacity(0.12)))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(tint.opacity(0.25)))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(tone.fill(0.12)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(tone.fill(0.25)))
         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        // Raccourci à la souris seulement : au clavier et avec VoiceOver, c'est le bouton « Voir le journal ».
         .onTapGesture { onOpen?() }
-        .help(onOpen == nil ? "" : tr("Cliquer pour ouvrir le journal"))
+        .accessibilityElement(children: .contain)
         .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 2)
     }
 }
@@ -120,24 +238,33 @@ struct StatusBar: View {
                 ProgressView().controlSize(.small)
                 Button(task, action: showLog).buttonStyle(.link).lineLimit(1)
                 if !model.pendingTasks.isEmpty {
-                    Text(tr("+ %d en attente", model.pendingTasks.count)).foregroundStyle(.secondary)
+                    Text(trn(model.pendingTasks.count, "%d autre opération en attente", "%d autres opérations en attente"))
+                        .foregroundStyle(.secondary)
                 }
                 Button(tr("Arrêter")) { model.cancelAll() }.controlSize(.small)
             } else {
-                Image(systemName: "checkmark.circle").foregroundStyle(.secondary)
+                Image(systemName: "checkmark.circle").foregroundStyle(.secondary).accessibilityHidden(true)
                 Text(tr("Prêt")).foregroundStyle(.secondary)
             }
             Spacer()
             if !model.isOnline {
-                Label(tr("Hors ligne"), systemImage: "wifi.slash").foregroundStyle(.orange)
+                ProblemLabel(text: tr("Hors ligne"), symbol: "wifi.slash")
             } else if let error = model.lastCheckError {
-                Label(tr("Vérification en échec"), systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.orange).help(error)
+                // La cause se lit directement (coupée si elle est longue, en entier dans l'info-bulle) ;
+                // un clic ouvre le journal, qui garde la sortie complète de brew update.
+                Button(action: showLog) {
+                    ProblemLabel(text: tr("La vérification a échoué : %@", error), symbol: "exclamationmark.triangle.fill")
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+                .buttonStyle(.link)
+                .frame(maxWidth: 380, alignment: .trailing)
+                .help(error + "\n" + tr("Cliquez pour ouvrir le journal"))
             }
             if let date = model.lastCheck {
-                Text(tr("Vérifié %@", relativeDate(date))).foregroundStyle(.secondary)
+                Text(tr("Dernière vérification : %@", relativeDate(date))).foregroundStyle(.secondary)
             } else {
-                Text(tr("Jamais vérifié")).foregroundStyle(.secondary)
+                Text(tr("Pas encore vérifié")).foregroundStyle(.secondary)
             }
         }
         .font(.callout)
@@ -145,43 +272,154 @@ struct StatusBar: View {
     }
 }
 
-/// Petites pastilles d'état d'un paquet.
-struct StatusBadges: View {
-    @ObservedObject private var model = AppModel.shared
-    let package: BrewPackage
+/// Problème signalé en une ligne : symbole orange (lisible dans les deux thèmes), texte en couleur primaire.
+/// Colorer tout le texte en orange système ne donnait que 2,2:1 sur fond clair.
+struct ProblemLabel: View {
+    let text: String
+    let symbol: String
 
     var body: some View {
-        HStack(spacing: 4) {
-            if model.activeIDs.contains(package.id) { Chip(text: tr("en cours"), color: .blue, help: tr("Mise à jour en cours")) }
-            else if model.queuedIDs.contains(package.id) { Chip(text: tr("en attente"), color: .blue, help: tr("Dans la file des mises à jour")) }
-            if package.inUse { Chip(text: tr("utilisé"), color: .orange, help: package.usageDescription) }
-            if package.extensionActive {
-                Chip(text: tr("extension"), color: .teal,
-                     help: tr("Extension lancée par macOS (widget…) : %@. Elle ne bloque pas la mise à jour.",
-                              package.runningExtensions.joined(separator: ", ")))
-            }
-            if package.serviceRunning { Chip(text: tr("service"), color: .purple, help: tr("Service brew démarré")) }
-            if package.needsAdmin { Chip(text: tr("admin"), color: .red, help: tr("Demande le mot de passe administrateur : jamais mis à jour automatiquement")) }
-            if package.pinned { Chip(text: tr("épinglé"), color: .gray, help: tr("Épinglé avec brew pin : jamais mis à jour")) }
-            if model.isIgnored(package) { Chip(text: tr("ignoré"), color: .gray, help: tr("Exclu des mises à jour groupées")) }
-            if package.kind == .formula && !package.onRequest { Chip(text: tr("dépendance"), color: .secondary, help: tr("Installé comme dépendance d'un autre paquet")) }
-            if package.deprecated { Chip(text: tr("obsolète"), color: .red, help: tr("Déprécié ou désactivé dans Homebrew")) }
+        Label {
+            Text(text)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(StatusTone.problem.ink).accessibilityHidden(true)
         }
     }
 }
 
-struct Chip: View {
-    let text: String
-    let color: Color
-    var help: String = ""
+/// Petites pastilles d'état d'un paquet. La couleur suit le sens (voir StatusTone) ;
+/// le texte reste en couleur primaire et un symbole double la couleur.
+/// Dans une table, quand la colonne est trop étroite, les pastilles ne gardent que leur symbole
+/// (le mot reste dans l'info-bulle) ; dans l'inspecteur, elles passent à la ligne.
+struct StatusBadges: View {
+    @ObservedObject private var model = AppModel.shared
+    let package: BrewPackage
+    var wraps = false
 
     var body: some View {
-        Text(text)
-            .font(.caption2.weight(.medium))
-            .padding(.horizontal, 6).padding(.vertical, 1)
-            .foregroundStyle(color)
-            .background(Capsule().fill(color.opacity(0.15)))
-            .help(help)
+        let chips = Self.chips(for: package)
+        if wraps {
+            FlowLayout(spacing: 4) {
+                ForEach(chips.indices, id: \.self) { chips[$0] }
+            }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 4) { ForEach(chips.indices, id: \.self) { chips[$0] } }
+                HStack(spacing: 3) { ForEach(chips.indices, id: \.self) { chips[$0].compact } }
+            }
+            // Une cellule de table = une phrase pour VoiceOver (« utilisé, admin »), en mode compact aussi.
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    @MainActor static func chips(for package: BrewPackage) -> [Chip] {
+        let model = AppModel.shared
+        var chips: [Chip] = []
+        if model.activeIDs.contains(package.id) {
+            chips.append(Chip(text: tr("en cours"), symbol: "arrow.down.circle.fill", tone: .activity, help: tr("Mise à jour en cours")))
+        } else if model.queuedIDs.contains(package.id) {
+            chips.append(Chip(text: tr("en attente"), symbol: "clock.fill", tone: .activity, help: tr("Attend son tour pour être mis à jour")))
+        }
+        if package.inUse { chips.append(Chip(text: tr("utilisé"), symbol: "play.circle.fill", tone: .running, help: package.usageDescription)) }
+        if package.extensionActive {
+            chips.append(Chip(text: tr("extension"), symbol: "puzzlepiece.extension.fill", tone: .running,
+                              help: tr("Extension lancée par macOS (widget…) : %@. Elle ne bloque pas la mise à jour.",
+                                       package.runningExtensions.joined(separator: ", "))))
+        }
+        if package.serviceRunning { chips.append(Chip(text: tr("service"), symbol: "gearshape.fill", tone: .running, help: tr("Service démarré avec brew services"))) }
+        if package.needsAdmin { chips.append(Chip.admin) }
+        if package.pinned { chips.append(Chip(text: tr("épinglé"), symbol: "pin.fill", tone: .neutral, help: tr("Épinglé avec brew pin : il garde sa version actuelle"))) }
+        if model.isIgnored(package) { chips.append(Chip(text: tr("ignoré"), symbol: "eye.slash.fill", tone: .neutral, help: tr("Ses mises à jour sont ignorées par « Tout mettre à jour » et par la mise à jour automatique"))) }
+        if package.isDependency { chips.append(Chip(text: tr("dépendance"), symbol: "link", tone: .neutral, help: tr("Installé parce qu'un autre paquet en a besoin"))) }
+        if package.deprecated { chips.append(Chip(text: tr("obsolète"), symbol: "exclamationmark.triangle.fill", tone: .problem, help: tr("Obsolète ou désactivé dans Homebrew"))) }
+        return chips
     }
 }
 
+/// Dispose ses éléments en ligne et passe à la ligne suivante quand la largeur manque.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 4
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(subviews, width: proposal.width ?? .infinity)
+        let width = rows.map(\.width).max() ?? 0
+        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(subviews, width: bounds.width) {
+            var x = bounds.minX
+            for index in row.indices {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private struct Row { var indices: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
+
+    private func arrange(_ subviews: Subviews, width: CGFloat) -> [Row] {
+        var rows: [Row] = [Row()]
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            if !rows[rows.count - 1].indices.isEmpty, rows[rows.count - 1].width + spacing + size.width > width {
+                rows.append(Row())
+            }
+            var row = rows[rows.count - 1]
+            row.width += (row.indices.isEmpty ? 0 : spacing) + size.width
+            row.height = max(row.height, size.height)
+            row.indices.append(index)
+            rows[rows.count - 1] = row
+        }
+        return rows.filter { !$0.indices.isEmpty }
+    }
+}
+
+/// Pastille compacte : fond teinté de la couleur du sens, symbole coloré, texte en couleur primaire.
+/// Le texte ne dépend plus de la couleur : de 8,4:1 à 13,6:1 sur le fond teinté, en clair comme en sombre,
+/// contre 1,8:1 à 3,4:1 en clair quand le texte prenait la couleur système ; le symbole dépasse 3,6:1.
+struct Chip: View {
+    let text: String
+    let symbol: String
+    let tone: StatusTone
+    var help: String = ""
+    /// Symbole seul, pour une colonne étroite : le mot passe dans l'info-bulle et dans le libellé VoiceOver.
+    var isCompact = false
+    /// Ligne sélectionnée d'une Table ou d'une List : le fond d'accent remplace nos teintes.
+    @Environment(\.backgroundProminence) private var prominence
+
+    /// « admin » est une information (le mot de passe sera demandé), pas une erreur.
+    static var admin: Chip {
+        Chip(text: tr("admin"), symbol: "lock.fill", tone: .neutral,
+             help: tr("Demande le mot de passe administrateur : Brasseur ne le met jamais à jour tout seul"))
+    }
+
+    var compact: Chip {
+        var chip = self
+        chip.isCompact = true
+        return chip
+    }
+
+    var body: some View {
+        let selected = prominence == .increased
+        HStack(spacing: 3) {
+            Image(systemName: symbol)
+                .foregroundStyle(selected ? AnyShapeStyle(.primary) : AnyShapeStyle(tone.ink))
+                .accessibilityHidden(true)
+            if !isCompact { Text(text) }
+        }
+        .font(.caption2.weight(.medium))
+        .foregroundStyle(.primary)
+        .padding(.horizontal, isCompact ? 4 : 6).padding(.vertical, 1)
+        .background(Capsule().fill(selected ? AnyShapeStyle(.quaternary) : AnyShapeStyle(tone.fill())))
+        // Jamais de mot coupé (« ut… ») : faute de place, StatusBadges passe aux symboles seuls.
+        .fixedSize()
+        .help(isCompact ? (help.isEmpty ? text : text + "\n" + help) : help)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(text)
+    }
+}

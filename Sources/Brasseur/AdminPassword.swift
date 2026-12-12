@@ -46,7 +46,7 @@ final class AskpassSession: @unchecked Sendable {
     static func dialog(operation: String) -> AskpassSession {
         guard let dir = makeDirectory() else { return denied() }
         let marker = dir.appendingPathComponent("cancelled").path
-        let message = operation + "\n\n" + tr("brew a besoin du mot de passe administrateur pour continuer. Annulez si vous ne souhaitez pas faire cette opération.")
+        let message = operation + "\n\n" + tr("brew a besoin du mot de passe administrateur pour continuer. Si vous ne voulez pas faire cette opération, cliquez sur Annuler.")
         let iconPath = Bundle.main.path(forResource: "AppIcon", ofType: "icns")
         let icon = iconPath.map { "with icon (POSIX file \(appleScriptQuoted($0)))" } ?? "with icon caution"
         let cancel = appleScriptQuoted(tr("Annuler"))

@@ -3,7 +3,15 @@ import Foundation
 enum PackageKind: String, Hashable, Sendable {
     case formula, cask
 
-    var label: String { self == .formula ? tr("Formule") : "Cask" }
+    /// Un seul couple de mots dans toute l'interface : « App » pour un cask, « Formule » pour une formule.
+    /// « App » est ce que voit l'utilisateur du Mac ; « Formule » est le mot de Homebrew, que les développeurs
+    /// connaissent, et il couvre aussi les bibliothèques (« outil en ligne de commande » serait faux pour elles).
+    var label: String { self == .formula ? tr("Formule") : tr("App") }
+    /// Info-bulle qui explique le mot aux deux publics.
+    var help: String {
+        self == .formula ? tr("Formule : un outil en ligne de commande ou une bibliothèque")
+                         : tr("App pour Mac (un « cask » dans Homebrew)")
+    }
     var flag: String { self == .formula ? "--formula" : "--cask" }
 }
 
@@ -25,6 +33,8 @@ struct BrewPackage: Identifiable, Hashable, Sendable {
     let pinned: Bool
     /// Formule installée à la main (pas seulement comme dépendance).
     let onRequest: Bool
+    /// Formule installée seulement parce qu'un autre paquet en a besoin.
+    var isDependency: Bool { kind == .formula && !onRequest }
     let autoUpdates: Bool
     /// brew demandera le mot de passe administrateur (installeur .pkg, désinstallation système,
     /// ou échec déjà constaté faute de mot de passe).
@@ -61,10 +71,28 @@ struct BrewPackage: Identifiable, Hashable, Sendable {
     }
     var title: String { displayName.isEmpty ? name : displayName }
 
+    /// Changement de version lisible, pour les menus, les notifications et la demande de mot de passe :
+    /// sans le numéro de build des casks (« 4.101.0,247714 » → « 4.101.0 »), sauf s'il est seul à changer.
+    var versionChange: String {
+        let v = shortVersions
+        return "\(v.installed) → \(v.latest)"
+    }
+
+    /// Les deux versions sous leur forme courte (mêmes règles que versionChange), pour les colonnes des tables ;
+    /// la version complète reste dans l'info-bulle et dans l'inspecteur.
+    var shortVersions: (installed: String, latest: String) {
+        let from = Self.shortVersion(installedVersion), to = Self.shortVersion(latestVersion)
+        return from == to ? (installedVersion, latestVersion) : (from, to)
+    }
+
+    static func shortVersion(_ version: String) -> String {
+        version.split(separator: ",", maxSplits: 1).first.map(String.init) ?? version
+    }
+
     var usageDescription: String {
         var parts: [String] = []
-        if serviceRunning { parts.append(tr("service brew démarré")) }
-        if !runningProcesses.isEmpty { parts.append(tr("en cours : %@", runningProcesses.joined(separator: ", "))) }
+        if serviceRunning { parts.append(tr("service démarré avec brew services")) }
+        if !runningProcesses.isEmpty { parts.append(tr("en cours d'exécution : %@", runningProcesses.joined(separator: ", "))) }
         return parts.joined(separator: " · ")
     }
 }
@@ -106,4 +134,33 @@ struct LogLine: Identifiable, Sendable {
     let date = Date()
     let kind: Kind
     let text: String
+}
+
+/// Journal des commandes, à part d'AppModel : pendant une mise à jour, brew écrit des centaines de lignes,
+/// et chacune ne doit redessiner que le journal, pas les tables, l'inspecteur, la barre d'état ni le menu.
+/// On y écrit par `AppModel.appendLog` ; seul `LogView` l'observe.
+@MainActor
+final class LogStore: ObservableObject {
+    static let shared = LogStore()
+    static let limit = 5000
+    /// Retrait des plus anciennes lignes par paquets : pas de décalage de tout le tableau à chaque ligne.
+    private static let trimBatch = 500
+
+    /// Pas de @Published : son accesseur recopierait le tableau entier à chaque ajout.
+    /// objectWillChange est envoyé à la main avant chaque modification.
+    private(set) var lines: [LogLine] = []
+
+    private init() {}
+
+    func append(_ line: LogLine) {
+        objectWillChange.send()
+        // Jamais plus de `limit` lignes : arrivé à la limite, les `trimBatch` plus anciennes partent d'un coup.
+        if lines.count >= Self.limit { lines.removeFirst(Self.trimBatch) }
+        lines.append(line)
+    }
+
+    func clear() {
+        objectWillChange.send()
+        lines.removeAll()
+    }
 }

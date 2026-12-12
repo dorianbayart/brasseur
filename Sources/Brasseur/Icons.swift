@@ -2,14 +2,29 @@ import AppKit
 import SwiftUI
 
 /// Icônes des paquets : l'icône du .app pour une app installée, sinon celle du site du projet
-/// (téléchargée directement depuis ce site), sinon un pictogramme.
+/// (téléchargée directement depuis ce site, si le réglage le permet), sinon un pictogramme.
 @MainActor
 final class IconStore: ObservableObject {
     static let shared = IconStore()
+    private static let downloadKey = "downloadSiteIcons"
 
     @Published private(set) var siteIcons: [String: NSImage] = [:]
+    /// Réglage : aller chercher les icônes sur le site des projets (activé par défaut).
+    /// Coupé, plus aucune requête n'est faite et les icônes déjà téléchargées disparaissent.
+    @Published var downloadSiteIcons: Bool {
+        didSet {
+            UserDefaults.standard.set(downloadSiteIcons, forKey: Self.downloadKey)
+            siteIcons = [:]
+            attempted = []
+        }
+    }
     private var appIcons: [String: NSImage] = [:]
     private var attempted = Set<String>()
+
+    private init() {
+        UserDefaults.standard.register(defaults: [Self.downloadKey: true])
+        downloadSiteIcons = UserDefaults.standard.bool(forKey: Self.downloadKey)
+    }
 
     private let session: URLSession = {
         let config = URLSessionConfiguration.default
@@ -51,13 +66,15 @@ final class IconStore: ObservableObject {
 
     /// Charge l'icône du site (apple-touch-icon puis favicon.ico) ; un échec n'est pas retenté.
     func loadSiteIcon(host: String) async {
-        guard siteIcons[host] == nil, !attempted.contains(host), AppModel.shared.isOnline else { return }
+        guard downloadSiteIcons, siteIcons[host] == nil, !attempted.contains(host), AppModel.shared.isOnline else { return }
         attempted.insert(host)
         for path in ["/apple-touch-icon.png", "/favicon.ico"] {
-            guard let url = URL(string: "https://\(host)\(path)") else { continue }
+            // Réglage coupé pendant le téléchargement : on n'enchaîne pas sur la requête suivante.
+            guard downloadSiteIcons, let url = URL(string: "https://\(host)\(path)") else { return }
             guard let (data, response) = try? await session.data(from: url),
                   (response as? HTTPURLResponse)?.statusCode == 200,
                   let image = NSImage(data: data), image.isValid, image.size.width >= 16 else { continue }
+            guard downloadSiteIcons else { return }
             siteIcons[host] = Self.thumbnail(image)
             return
         }
@@ -87,8 +104,11 @@ struct PackageIcon: View {
             }
         }
         .frame(width: size, height: size)
-        .help(kind.label)
-        .task(id: host) {
+        .help(kind.help)
+        // Toujours à côté du nom du paquet : VoiceOver lit le nom, pas « image ».
+        .accessibilityHidden(true)
+        // Relancé quand le réglage est réactivé, pour retrouver les icônes.
+        .task(id: "\(host ?? "")|\(store.downloadSiteIcons)") {
             if let host, appPath.flatMap({ store.appIcon($0) }) == nil { await store.loadSiteIcon(host: host) }
         }
     }

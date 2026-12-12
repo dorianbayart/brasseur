@@ -9,33 +9,53 @@ struct LogView: View {
             HStack {
                 Text(tr("Journal des commandes brew")).font(.headline)
                 Spacer()
-                Button(tr("Diagnostic (brew doctor)")) { model.doctor() }
-                    .help(tr("Vérifie l'installation de Homebrew et liste les problèmes éventuels"))
-                    .disabled(model.currentTask == tr("Diagnostic (brew doctor)"))
+                Button(tr("Diagnostiquer Homebrew (brew doctor)")) { model.doctor() }
+                    .help(tr("Cherche les problèmes de votre installation de Homebrew et les liste dans ce journal"))
+                    // En cours ou déjà dans la file : un second clic n'en ajouterait pas un autre.
+                    .disabled(model.currentTask == AppModel.doctorLabel || model.pendingTasks.contains(AppModel.doctorLabel))
+                // Lu au moment du clic : l'en-tête n'observe pas le journal.
                 Button(tr("Copier")) {
-                    let text = model.log.map { "[\($0.date.formatted(date: .omitted, time: .standard))] \($0.text)" }
+                    let text = LogStore.shared.lines.map { "[\($0.date.formatted(date: .omitted, time: .standard))] \($0.text)" }
                         .joined(separator: "\n")
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(text, forType: .string)
                 }
-                Button(tr("Effacer")) { model.clearLog() }
+                Button(tr("Effacer")) { LogStore.shared.clear() }
             }
             .padding(12)
             Divider()
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 1) {
-                        ForEach(model.log) { line in
-                            LogRow(line: line).id(line.id)
-                        }
+            LogLines()
+        }
+    }
+}
+
+/// Les lignes du journal : la seule vue qui suit LogStore, redessinée à chaque ligne écrite par brew.
+private struct LogLines: View {
+    @ObservedObject private var log = LogStore.shared
+    @State private var scrollScheduled = false
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 1) {
+                    ForEach(log.lines) { line in
+                        LogRow(line: line).id(line.id)
                     }
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .background(Color(nsColor: .textBackgroundColor))
-                .onAppear { if let last = model.log.last { proxy.scrollTo(last.id, anchor: .bottom) } }
-                .onChange(of: model.log.last?.id) { _, id in
-                    if let id { proxy.scrollTo(id, anchor: .bottom) }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .background(Color(nsColor: .textBackgroundColor))
+            .onAppear { if let last = log.lines.last { proxy.scrollTo(last.id, anchor: .bottom) } }
+            // Défilement vers la dernière ligne au plus dix fois par seconde : scrollTo à chaque ligne
+            // coûtait l'essentiel du temps d'affichage quand brew écrit des centaines de lignes.
+            .onChange(of: log.lines.last?.id) { _, id in
+                guard id != nil, !scrollScheduled else { return }
+                scrollScheduled = true
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(100))
+                    scrollScheduled = false
+                    if let last = log.lines.last?.id { proxy.scrollTo(last, anchor: .bottom) }
                 }
             }
         }
@@ -46,31 +66,49 @@ struct LogRow: View {
     let line: LogLine
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(line.date.formatted(date: .omitted, time: .standard))
-                .foregroundStyle(.tertiary)
-            Text(line.kind == .section ? "▶ " + line.text : line.text)
-                .foregroundStyle(color)
+                .foregroundStyle(.secondary)
+            // Le genre de ligne se lit au symbole (colonne fixe pour garder le texte aligné),
+            // le texte reste en couleur primaire ; seules les erreurs gardent leur couleur.
+            Group {
+                if let symbol {
+                    Image(systemName: symbol.name).foregroundStyle(symbol.color).imageScale(.small)
+                        .accessibilityLabel(symbol.spoken ?? "")
+                        .accessibilityHidden(symbol.spoken == nil)
+                } else {
+                    Color.clear.frame(height: 1)
+                }
+            }
+            .frame(width: 14)
+            Text(line.text)
+                .foregroundStyle(line.kind == .error ? StatusTone.problem.ink : Color.primary)
                 .fontWeight(line.kind == .section ? .semibold : .regular)
                 .textSelection(.enabled)
         }
         .font(.system(.callout, design: .monospaced))
         .padding(.top, line.kind == .section ? 8 : 0)
+        // VoiceOver lit une ligne d'un trait : heure, genre (« Erreur »…), texte ;
+        // les titres de commande sont des en-têtes, pour sauter d'une commande à l'autre.
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(line.kind == .section ? [.isStaticText, .isHeader] : .isStaticText)
     }
 
-    private var color: Color {
+    /// Symbole, couleur et ce que VoiceOver en dit (rien pour le chevron des titres, purement visuel).
+    private var symbol: (name: String, color: Color, spoken: String?)? {
         switch line.kind {
-        case .section: return .primary
-        case .output: return .secondary
-        case .info: return .blue
-        case .success: return .green
-        case .error: return .orange
+        case .section: return ("chevron.forward", .primary, nil)
+        case .output: return nil
+        case .info: return ("info.circle.fill", StatusTone.activity.ink, tr("Information"))
+        case .success: return ("checkmark.circle.fill", StatusTone.success.ink, tr("Réussi"))
+        case .error: return ("exclamationmark.triangle.fill", StatusTone.problem.ink, tr("Erreur"))
         }
     }
 }
 
 struct SettingsView: View {
     @ObservedObject private var model = AppModel.shared
+    @ObservedObject private var icons = IconStore.shared
 
     var body: some View {
         Form {
@@ -84,31 +122,45 @@ struct SettingsView: View {
                     Text(tr("Une fois par jour")).tag(24.0)
                 }
                 .disabled(!model.autoCheck)
-                Toggle(tr("Notifier les nouvelles mises à jour"), isOn: $model.notifyNewUpdates)
+                Toggle(tr("Afficher une notification quand des mises à jour sont disponibles ou installées"),
+                       isOn: $model.notifyNewUpdates)
             }
             Section(tr("Mise à jour")) {
-                Toggle(tr("Mettre à jour automatiquement les paquets non utilisés"), isOn: $model.autoUpgrade)
-                Text(tr("Après chaque vérification, et dès qu'un paquet n'est plus utilisé, mais jamais pendant que le Mac est en veille. Sont exclus : les paquets utilisés, ignorés, épinglés, et ceux qui demandent le mot de passe administrateur. Un échec est retenté au bout de 6 h, ou de 15 min si le téléchargement a été coupé."))
-                    .font(.caption).foregroundStyle(.secondary)
-                Toggle(tr("Fermer puis relancer les apps ouvertes"), isOn: $model.quitAndRelaunch)
-                Text(tr("Sinon, une app ouverte est laissée de côté par « Tout mettre à jour »."))
-                    .font(.caption).foregroundStyle(.secondary)
-                Toggle(tr("Redémarrer les services brew mis à jour"), isOn: $model.restartServices)
+                // L'explication sous le libellé, dans la même ligne que son interrupteur
+                // (et non dans une ligne à part, séparée par un filet).
+                Toggle(isOn: $model.autoUpgrade) {
+                    Text(tr("Mettre à jour automatiquement les paquets non utilisés"))
+                    Text(tr("Brasseur installe ces mises à jour après chaque vérification, et dès qu'un paquet n'est plus utilisé. Rien n'est installé pendant que le Mac est en veille. Les paquets ignorés, épinglés ou qui demandent le mot de passe administrateur ne sont jamais mis à jour automatiquement. Après un échec, Brasseur réessaie 6 heures plus tard, ou 15 minutes plus tard si le téléchargement a été coupé."))
+                }
+                Toggle(isOn: $model.quitAndRelaunch) {
+                    Text(tr("Fermer puis relancer les apps ouvertes"))
+                    Text(tr("Brasseur vous demande votre accord avant de fermer une app. Si vous décochez cette option, les apps ouvertes ne sont pas mises à jour."))
+                }
+                Toggle(isOn: $model.restartServices) {
+                    Text(tr("Redémarrer un service après sa mise à jour"))
+                    Text(tr("Un service est un programme que brew services fait tourner en arrière-plan, comme une base de données."))
+                }
             }
             Section(tr("Application")) {
                 Toggle(tr("Afficher l'icône dans le Dock"), isOn: $model.showInDock)
                 Toggle(tr("Ouvrir la fenêtre au lancement"), isOn: $model.openWindowAtLaunch)
                 Toggle(tr("Lancer à l'ouverture de session"), isOn: Binding(
                     get: { model.launchAtLogin }, set: { model.launchAtLogin = $0 }))
+                Toggle(isOn: $icons.downloadSiteIcons) {
+                    Text(tr("Télécharger les icônes depuis le site des projets"))
+                    Text(tr("Quand l'icône d'une app n'est pas sur le Mac, Brasseur la prend sur le site du projet."))
+                }
             }
             Section(tr("Paquets ignorés")) {
                 if model.ignored.isEmpty {
-                    Text(tr("Aucun. Clic droit sur un paquet pour l'exclure des mises à jour groupées."))
+                    Text(tr("Aucun. Pour ignorer les mises à jour d'un paquet, faites un clic droit sur sa ligne et choisissez « Ignorer les mises à jour »."))
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(model.ignored.sorted(), id: \.self) { id in
                         HStack {
-                            Text(id.split(separator: ":", maxSplits: 1).last.map(String.init) ?? id)
+                            // Le nom affiché ailleurs (« Docker Desktop »), ou l'identifiant si le paquet n'est plus installé.
+                            Text(model.packages.first { $0.id == id }?.title
+                                 ?? id.split(separator: ":", maxSplits: 1).last.map(String.init) ?? id)
                             Spacer()
                             Button(tr("Retirer")) { model.clearIgnored(id) }.controlSize(.small)
                         }
@@ -122,7 +174,9 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 500)
-        .frame(minHeight: 480)
+        // Assez large pour que les explications tiennent en peu de lignes, assez haut pour montrer
+        // Vérification, Mise à jour et Application sans défiler (720 tient sur un écran de 800 points) ;
+        // les paquets ignorés et Homebrew, consultés rarement, sont en dessous.
+        .frame(width: 560, height: 720)
     }
 }

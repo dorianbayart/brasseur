@@ -48,7 +48,7 @@ struct Lifecycle: Sendable, Hashable {
 
     /// Titre court : « Désactivé dans Homebrew depuis le 15 octobre 2026 ».
     var title: String {
-        let base = disabled ? tr("Désactivé dans Homebrew") : tr("Déprécié dans Homebrew")
+        let base = disabled ? tr("Désactivé dans Homebrew") : tr("Obsolète dans Homebrew")
         guard let date else { return base }
         if date > Date() { return base + " " + tr("à partir du %@", Self.format(date)) }
         return base + " " + tr("depuis le %@", Self.format(date))
@@ -106,10 +106,11 @@ struct LifecycleNotice: View {
     let lifecycle: Lifecycle
 
     var body: some View {
-        let tint: Color = lifecycle.disabled ? .red : .orange
+        let tone: StatusTone = lifecycle.disabled ? .blocked : .problem
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: lifecycle.disabled ? "nosign" : "exclamationmark.triangle.fill")
-                .foregroundStyle(tint)
+                .foregroundStyle(tone.ink)
+                .accessibilityHidden(true)   // le titre dit déjà « obsolète » ou « désactivé »
             VStack(alignment: .leading, spacing: 3) {
                 Text(lifecycle.title).fontWeight(.semibold)
                 if let reason = lifecycle.reasonText {
@@ -125,6 +126,6 @@ struct LifecycleNotice: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(tint.opacity(0.10)))
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(tone.fill(0.10)))
     }
 }
