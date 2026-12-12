@@ -55,11 +55,11 @@ qui n'est pas utilisé. Les deux se règlent ou se désactivent au même endroit
   de statistiques, pas de serveur. En français et en anglais.
 
 <p align="center">
-  <img src="docs/images/updates.png" alt="Fenêtre de Brasseur avec les mises à jour Homebrew disponibles pour les apps et les formules, et les pastilles « utilisé » et « service »">
+  <img src="docs/images/updates.png" alt="Fenêtre de Brasseur avec les mises à jour Homebrew disponibles pour les apps et les formules, et la pastille « utilisé »">
 </p>
 
 <p align="center">
-  <img src="docs/images/menu.png" width="440" alt="Menu de Brasseur dans la barre des menus de macOS, avec les mises à jour Homebrew en attente et la commande Tout mettre à jour">
+  <img src="docs/images/menu.png" width="440" alt="Menu de Brasseur dans la barre des menus de macOS, avec les mises à jour Homebrew disponibles et la commande Tout mettre à jour">
 </p>
 
 ## Comment ça marche

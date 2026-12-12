@@ -53,11 +53,11 @@ or turned off there.
 *Brasseur* is French for *brewer*.
 
 <p align="center">
-  <img src="docs/images/en/updates.png" alt="Brasseur window listing the available Homebrew updates for apps and formulae, with “in use” and “service” badges">
+  <img src="docs/images/en/updates.png" alt="Brasseur window listing the available Homebrew updates for apps and formulae, with “in use” badges">
 </p>
 
 <p align="center">
-  <img src="docs/images/en/menu.png" width="440" alt="Brasseur menu in the macOS menu bar, with the pending Homebrew updates and the Upgrade All command">
+  <img src="docs/images/en/menu.png" width="440" alt="Brasseur menu in the macOS menu bar, with the available Homebrew updates and the Upgrade All command">
 </p>
 
 ## How it works

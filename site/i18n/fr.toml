@@ -38,8 +38,8 @@ facts = "Gratuit et libre · macOS 15 ou plus · Mac Apple silicon · En frança
 
 [alt]
 hero = "Brasseur, Homebrew en pilote automatique : la fenêtre des mises à jour Homebrew et le menu de Brasseur dans la barre des menus de macOS"
-updates = "Fenêtre de Brasseur avec les mises à jour Homebrew disponibles pour les apps et les formules, et les pastilles « utilisé » et « service »"
-menu = "Menu de Brasseur dans la barre des menus de macOS, avec les mises à jour Homebrew en attente et la commande Tout mettre à jour"
+updates = "Fenêtre de Brasseur avec les mises à jour Homebrew disponibles pour les apps et les formules, et la pastille « utilisé »"
+menu = "Menu de Brasseur dans la barre des menus de macOS, avec les mises à jour Homebrew disponibles et la commande Tout mettre à jour"
 settings = "Réglages de Brasseur : vérification et mise à jour automatiques de Homebrew, fermeture et relance des apps ouvertes, redémarrage des services brew"
 installed = "Liste des paquets Homebrew installés dans Brasseur, avec la version et la taille de chaque formule et de chaque cask"
 search = "Recherche d'un paquet Homebrew dans Brasseur, avec sa fiche et le bouton Installer"
@@ -118,7 +118,7 @@ text = "Apps, formules et dépendances, avec une pastille pour chaque état : ut
 
 [shots.menu]
 title = "Dans la barre des menus"
-text = "Les mises à jour en attente, d'un coup d'œil. Un clic ouvre le menu, un double-clic ouvre la fenêtre."
+text = "Les mises à jour disponibles, d'un coup d'œil. Un clic ouvre le menu, d'où l'on ouvre aussi la fenêtre."
 
 [shots.settings]
 title = "Réglages"

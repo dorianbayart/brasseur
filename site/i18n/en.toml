@@ -38,8 +38,8 @@ facts = "Free and open source · macOS 15 or later · Apple silicon · English a
 
 [alt]
 hero = "Brasseur, Homebrew on autopilot: the window listing Homebrew updates and the Brasseur menu in the macOS menu bar"
-updates = "Brasseur window listing the available Homebrew updates for apps and formulae, with “in use” and “service” badges"
-menu = "Brasseur menu in the macOS menu bar, with the pending Homebrew updates and the Upgrade All command"
+updates = "Brasseur window listing the available Homebrew updates for apps and formulae, with “in use” badges"
+menu = "Brasseur menu in the macOS menu bar, with the available Homebrew updates and the Upgrade All command"
 settings = "Brasseur settings: automatic Homebrew update checks, automatic upgrades, quit and relaunch open apps, restart brew services"
 installed = "Brasseur list of installed Homebrew packages, with the version and size of each formula and cask"
 search = "Searching Homebrew formulae and casks in Brasseur, with the package details and the Install button"
@@ -118,7 +118,7 @@ text = "Apps, formulae and dependencies, with a badge for each state: in use, se
 
 [shots.menu]
 title = "In the menu bar"
-text = "Pending updates at a glance. Click for the menu, double-click for the window."
+text = "Available updates at a glance. Click for the menu, then Open Brasseur for the window."
 
 [shots.settings]
 title = "Settings"
