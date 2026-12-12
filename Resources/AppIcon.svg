@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Icône de Brasseur, dessin original (sans SF Symbol). Cadre macOS : carré de 824 px, rayon 185, ombre portée. -->
+  <!-- Rendu PNG : Resources/AppIcon-1024.png (voir scripts/build.sh). -->
+  <defs>
+    <linearGradient id="ambre" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffc74d"/>
+      <stop offset="1" stop-color="#db7319"/>
+    </linearGradient>
+    <filter id="ombre" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#ambre)" filter="url(#ombre)"/>
+  <!-- Chope à mousse, dessinée sur une grille de 512 et centrée sur la masse du blanc. -->
+  <g transform="translate(100 100) scale(1.609375) translate(-2.4 0)">
+    <path d="M150 230h180v124a46 46 0 0 1-46 46h-88a46 46 0 0 1-46-46z" fill="#fff"/><circle cx="176" cy="206" r="36" fill="#fff"/><circle cx="224" cy="176" r="46" fill="#fff"/><circle cx="282" cy="184" r="42" fill="#fff"/><circle cx="316" cy="214" r="30" fill="#fff"/><rect x="150" y="200" width="180" height="40" fill="#fff"/><path d="M328 222h16a46 46 0 0 1 46 46v34a46 46 0 0 1-46 46h-16" fill="none" stroke="#fff" stroke-width="32" stroke-linejoin="round"/><path d="M200 272v92M240 272v92M280 272v92" stroke="#e9a23b" stroke-width="18" stroke-linecap="round"/>
+  </g>
+</svg>
