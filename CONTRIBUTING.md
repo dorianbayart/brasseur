@@ -42,7 +42,7 @@ administrator password.
 | `Sources/Brasseur/SelfTest.swift` | `--selftest` |
 | `scripts/` | Build script and icon generator |
 | `site/` | The website, https://brasseur.0xdba.dev/ |
-| `docs/images/` | Screenshots: French in `docs/images/`, English in `docs/images/en/` |
+| `docs/images/` | Screenshots: French in `docs/images/`, English in `docs/images/en/`. Directory badges in `docs/images/badges/` |
 
 ## Translations
 

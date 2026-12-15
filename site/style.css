@@ -218,6 +218,11 @@ tbody th, thead td:first-child { position: sticky; left: 0; z-index: 1; backgrou
 .footer-links { list-style: none; padding: 0; margin: 0; }
 .footer-links li { margin-bottom: 4px; }
 .footer-links a { display: inline-block; padding: 4px 0; }
+/* Badges des annuaires : même largeur, ils s'empilent dans la colonne de Brasseur */
+.badges { list-style: none; padding: 0; margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 12px; }
+.badges a { display: block; border-radius: 12px; }
+/* La souris vise le lien, pas l'image : sinon Safari (Texte en direct) rend le texte des badges sélectionnable */
+.badges img { pointer-events: none; -webkit-user-select: none; user-select: none; }
 .legal { grid-column: 1 / -1; color: var(--muted); margin: 8px 0 0; }
 
 /* Pages intérieures : comparatif et guides */

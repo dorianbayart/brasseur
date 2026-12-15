@@ -68,6 +68,11 @@
     <div>
       <p class="footer-brand"><img src="/img/icon-40.webp" srcset="/img/icon-80.webp 2x" width="24" height="24" alt="" loading="lazy"> Brasseur</p>
       <p>{{ t.footer.tagline }}</p>
+      {% if page.badges %}<ul class="badges" lang="en">
+        {% for b in page.badges %}<li><a href="{{ b.url }}"><picture><source srcset="{{ b.dark }}" media="(prefers-color-scheme: dark)"><img src="{{ b.light }}" width="{{ b.width }}" height="{{ b.height }}" alt="{{ b.alt }}" loading="lazy" decoding="async"></picture></a></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
     </div>
     <div>
       <p class="footer-title">{{ t.footer.learn }}</p>

@@ -8,8 +8,9 @@
 Le texte vit dans site/i18n/<langue>.toml et les guides dans site/guides/<langue>/*.md,
 la mise en page dans site/templates/*.html et site/style.css, le tableau de comparaison
 dans site/compare.toml. Les images viennent de
-docs/images/ (français) et docs/images/en/ (anglais). Aucune version n'est écrite dans
-les sources : elle est lue au moment de la génération (gh, sinon l'API GitHub).
+docs/images/ (français), docs/images/en/ (anglais) et docs/images/badges/ (badges des
+annuaires). Aucune version n'est écrite dans les sources : elle est lue au moment de la
+génération (gh, sinon l'API GitHub).
 """
 
 import argparse
@@ -65,6 +66,16 @@ MONTHS = {
     "fr": ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
            "septembre", "octobre", "novembre", "décembre"],
 }
+
+# Les annuaires qui présentent Brasseur : leurs badges, dans le pied de page de l'accueil.
+# Chaque badge a une version claire et une version sombre (<nom>-light, <nom>-dark) dans
+# docs/images/badges/, servies par le site : rien n'est chargé depuis l'annuaire.
+BADGES = [
+    {"name": "macmenubar", "ext": "png", "alt": "Featured on MacMenuBar",
+     "url": "https://macmenubar.com/brasseur/", "width": 208, "height": 48},
+    {"name": "macapp-directory", "ext": "svg", "alt": "Listed on macapp.directory",
+     "url": "https://macapp.directory/apps/brasseur?ref=badge", "width": 208, "height": 54},
+]
 
 # Largeurs générées pour chaque image (jamais plus que l'original).
 WIDTHS = {
@@ -357,6 +368,25 @@ def build_icons():
     bg.convert("RGB").resize((180, 180), Image.LANCZOS).save(OUT / "apple-touch-icon.png", optimize=True)
 
 
+def build_badges():
+    """Les badges des annuaires : SVG copiés tels quels, PNG convertis en AVIF."""
+    dest = OUT / "img" / "badges"
+    dest.mkdir(parents=True)
+    badges = []
+    for b in BADGES:
+        urls = {}
+        for theme in ("light", "dark"):
+            src = IMAGES / "badges" / f"{b['name']}-{theme}.{b['ext']}"
+            out = dest / (src.name if b["ext"] == "svg" else f"{src.stem}.avif")
+            if b["ext"] == "svg":
+                shutil.copyfile(src, out)
+            else:
+                Image.open(src).save(out, quality=90, subsampling="4:4:4", speed=0)
+            urls[theme] = f"/img/badges/{out.name}"
+        badges.append({**b, **urls})
+    return badges
+
+
 # --- Pages ----------------------------------------------------------------------------
 
 def csp_hash(code):
@@ -526,6 +556,7 @@ def build_pages(texts, guides, compare_data, ctx_common, tpl):
                     "crumbs": [{"name": c["name"], "url": c["path"] if i < len(crumbs) - 1 else "",
                                 "here": i == len(crumbs) - 1} for i, c in enumerate(crumbs)],
                     "jsonld": [jsonld(x) for x in lds],
+                    "badges": ctx_common["badges"] if paths is PATHS["home"] else [],
                 },
             }
             write_page(paths[lang], render(tpl["layout"], ctx))
@@ -681,6 +712,7 @@ def main():
     guides = load_guides()
 
     build_icons()
+    ctx_common["badges"] = build_badges()
     pages = build_pages(texts, guides, compare_data, ctx_common, tpl)
     build_404(ctx_common, texts)
     build_sitemap(pages)
