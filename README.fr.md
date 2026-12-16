@@ -59,7 +59,7 @@ qui n'est pas utilisé. Les deux se règlent ou se désactivent au même endroit
 </p>
 
 <p align="center">
-  <img src="docs/images/menu.png" width="440" alt="Menu de Brasseur dans la barre des menus de macOS, avec les mises à jour Homebrew disponibles et la commande Tout mettre à jour">
+  <img src="docs/images/menu.png" width="440" alt="Menu de Brasseur dans la barre des menus de macOS pendant une mise à jour Homebrew : une chope de bière qui se remplit, et l'état de chaque paquet">
 </p>
 
 ## Comment ça marche

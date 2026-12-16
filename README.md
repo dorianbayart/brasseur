@@ -57,7 +57,7 @@ or turned off there.
 </p>
 
 <p align="center">
-  <img src="docs/images/en/menu.png" width="440" alt="Brasseur menu in the macOS menu bar, with the available Homebrew updates and the Upgrade All command">
+  <img src="docs/images/en/menu.png" width="440" alt="Brasseur menu in the macOS menu bar during a Homebrew upgrade: a beer mug filling up, and the status of each package">
 </p>
 
 ## How it works
