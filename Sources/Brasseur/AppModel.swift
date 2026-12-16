@@ -25,6 +25,10 @@ final class AppModel: ObservableObject {
     /// Paquets en cours de mise à jour, et ceux qui attendent leur tour dans la file.
     @Published private(set) var activeIDs = Set<String>()
     @Published private(set) var queuedIDs = Set<String>()
+    /// Avancement de la mise à jour en cours (nil pour toute autre opération).
+    @Published private(set) var progress: UpgradeProgress?
+    /// Échec de la dernière mise à jour, jusqu'au prochain essai.
+    @Published private(set) var upgradeFailure: UpgradeFailure?
 
     // MARK: Réglages (persistés)
 
@@ -42,6 +46,8 @@ final class AppModel: ObservableObject {
         }
     }
     @Published var showInDock: Bool { didSet { defaults.set(showInDock, forKey: Keys.dock); applyDockPolicy() } }
+    /// Chope de la barre des menus : ambrée, ou de la couleur des autres icônes.
+    @Published var amberMug: Bool { didSet { defaults.set(amberMug, forKey: Keys.amberMug) } }
     @Published var openWindowAtLaunch: Bool { didSet { defaults.set(openWindowAtLaunch, forKey: Keys.openAtLaunch) } }
     @Published private(set) var ignored: Set<String> {
         didSet { defaults.set(Array(ignored), forKey: Keys.ignored); updateBadge() }
@@ -65,6 +71,7 @@ final class AppModel: ObservableObject {
         static let restartServices = "restartServices", quitRelaunch = "quitAndRelaunch", notify = "notifyNewUpdates"
         static let autoUpgrade = "autoUpgrade", lastCleanup = "lastCleanup", selfUpdateAttempt = "selfUpdateAttempt"
         static let dock = "showInDock", openAtLaunch = "openWindowAtLaunch", ignored = "ignored", lastCheck = "lastCheck"
+        static let amberMug = "amberMenuBarMug"
     }
 
     private let defaults = UserDefaults.standard
@@ -94,6 +101,7 @@ final class AppModel: ObservableObject {
         defaults.register(defaults: [
             Keys.interval: 3.0, Keys.autoCheck: true, Keys.restartServices: true,
             Keys.quitRelaunch: true, Keys.notify: false, Keys.autoUpgrade: true, Keys.dock: true, Keys.openAtLaunch: true,
+            Keys.amberMug: true,
         ])
         learnedAdmin = Set(defaults.stringArray(forKey: Keys.learnedAdmin) ?? [])
         checkIntervalHours = defaults.double(forKey: Keys.interval)
@@ -103,6 +111,7 @@ final class AppModel: ObservableObject {
         quitAndRelaunch = defaults.bool(forKey: Keys.quitRelaunch)
         notifyNewUpdates = defaults.bool(forKey: Keys.notify)
         showInDock = defaults.bool(forKey: Keys.dock)
+        amberMug = defaults.bool(forKey: Keys.amberMug)
         openWindowAtLaunch = defaults.bool(forKey: Keys.openAtLaunch)
         ignored = Set(defaults.stringArray(forKey: Keys.ignored) ?? [])
         lastCheck = defaults.object(forKey: Keys.lastCheck) as? Date
@@ -120,6 +129,12 @@ final class AppModel: ObservableObject {
     }
 
     var pendingCount: Int { pendingPackages.count }
+
+    /// Paquets en échec qui attendent encore leur mise à jour.
+    var failedPackages: [BrewPackage] {
+        guard let upgradeFailure else { return [] }
+        return pendingPackages.filter { upgradeFailure.ids.contains($0.id) }
+    }
 
     /// Ce que la mise à jour automatique peut traiter sans risque : rien d'utilisé,
     /// rien qui demande le mot de passe administrateur, rien qui a échoué récemment.
@@ -618,6 +633,10 @@ final class AppModel: ObservableObject {
         }
         activeIDs.formUnion(list.map(\.id))
         defer { activeIDs.subtract(list.map(\.id)) }
+        // Brasseur lui-même n'y est pas : il se met à jour une fois fermé.
+        progress = UpgradeProgress(list.filter { !isSelf($0) })
+        defer { progress = nil }
+        if let upgradeFailure, !upgradeFailure.ids.isDisjoint(with: list.map(\.id)) { self.upgradeFailure = nil }
 
         let gen = generation
         var failures: [String] = []
@@ -636,6 +655,7 @@ final class AppModel: ObservableObject {
             if !quitAndRelaunch {
                 appendLog(.info, tr("%@ est ouvert : il n'est pas mis à jour, car l'option « Fermer puis relancer les apps ouvertes » est décochée dans les réglages.", cask.title))
                 casks.removeAll { $0.id == cask.id }
+                progress?.finish([cask.id], ok: false)
                 continue
             }
             appendLog(.info, tr("Fermeture de %@…", cask.title))
@@ -645,6 +665,7 @@ final class AppModel: ObservableObject {
                 appendLog(.error, tr("%@ ne s'est pas fermé, peut-être parce qu'il attend une réponse dans une de ses fenêtres : il n'a pas été mis à jour.", cask.title))
                 failures.append(cask.name)
                 casks.removeAll { $0.id == cask.id }
+                progress?.finish([cask.id], ok: false)
             }
         }
 
@@ -657,6 +678,7 @@ final class AppModel: ObservableObject {
                                      password: isAutomatic ? .denied : .prompt(operation: Self.upgradeDescription(formulae)),
                                      priority: isAutomatic ? .background : .utility,
                                      onLine: logSink)
+            progress?.finish(formulae.map(\.id), ok: r.ok)
             if !r.ok {
                 failures.append(contentsOf: formulae.map(\.name))
                 // Une seule commande pour toutes les formules : un téléchargement coupé les fait toutes échouer.
@@ -674,6 +696,7 @@ final class AppModel: ObservableObject {
                 for cask in casks where gen == generation {
                     let r = await runner.runRetryingBusyImage(args + [cask.name], cancellable: true, password: .denied,
                                                               priority: .background, onLine: logSink)
+                    progress?.finish([cask.id], ok: r.ok)
                     guard !r.ok else { continue }
                     failures.append(cask.name)
                     let text = (r.stderr + r.stdoutString).lowercased()
@@ -693,10 +716,12 @@ final class AppModel: ObservableObject {
                     guard let adminPassword else {
                         appendLog(.info, tr("%@ n'a pas été mis à jour : il demande le mot de passe administrateur.", cask.title))
                         failures.append(cask.name)
+                        progress?.finish([cask.id], ok: false)
                         continue
                     }
                     let r = await runner.runRetryingBusyImage(args + [cask.name], cancellable: true,
                                                               password: .provided(adminPassword), onLine: logSink)
+                    progress?.finish([cask.id], ok: r.ok)
                     if !r.ok { failures.append(cask.name); appendLog(.error, r.failureSummary) }
                 }
                 let others = casks.filter { !$0.needsAdmin }
@@ -704,6 +729,7 @@ final class AppModel: ObservableObject {
                     let r = await runner.runRetryingBusyImage(args + others.map(\.name), cancellable: true,
                                                               password: .prompt(operation: Self.upgradeDescription(others)),
                                                               onLine: logSink)
+                    progress?.finish(others.map(\.id), ok: r.ok)
                     if !r.ok { failures.append(contentsOf: others.map(\.name)); appendLog(.error, r.failureSummary) }
                 }
             }
@@ -731,6 +757,13 @@ final class AppModel: ObservableObject {
         let stillOutdated = Set(outdatedPackages.map(\.name))
         let failedNames = Set(failures).intersection(stillOutdated)
         let succeeded = list.filter { !stillOutdated.contains($0.name) }
+        // Une mise à jour arrêtée à la demande n'est pas un échec.
+        if !failedNames.isEmpty, gen == generation {
+            let failed = list.filter { failedNames.contains($0.name) }
+            let cut = failedNames.isSubset(of: cutDownloads)
+            upgradeFailure = UpgradeFailure(ids: Set(failed.map(\.id)), downloadCut: cut,
+                                            retryAt: isAutomatic ? Date().addingTimeInterval(cut ? 15 * 60 : 6 * 3600) : nil)
+        }
         if isAutomatic {
             for p in list where failedNames.contains(p.name) {
                 autoRetryAt[p.id] = Date().addingTimeInterval(cutDownloads.contains(p.name) ? 15 * 60 : 6 * 3600)
@@ -970,7 +1003,15 @@ final class AppModel: ObservableObject {
 
     private var logSink: @Sendable (String, Bool) -> Void {
         { [weak self] line, isError in
-            Task { @MainActor in self?.appendLog(isError && line.hasPrefix("Error") ? .error : .output, line) }
+            Task { @MainActor in
+                guard let self else { return }
+                self.appendLog(isError && line.hasPrefix("Error") ? .error : .output, line)
+                // Publié seulement quand la ligne fait avancer un paquet, pas à chaque ligne de brew.
+                if var progress = self.progress {
+                    progress.read(line)
+                    if progress != self.progress { self.progress = progress }
+                }
+            }
         }
     }
 

@@ -1,22 +1,52 @@
 import AppKit
 import Combine
+import SwiftUI
 
 /// Icône de la barre des menus : le menu s'ouvre à l'appui, sans délai, comme les autres icônes de macOS.
-/// Le menu reste attaché à l'icône et se reconstruit juste avant chaque ouverture (menuNeedsUpdate).
+/// Le menu est reconstruit à chaque ouverture, puis suit l'état de Brasseur tant qu'il reste ouvert.
 /// La fenêtre s'ouvre par l'entrée « Ouvrir Brasseur » du menu.
 @MainActor
 final class StatusItemController: NSObject, NSMenuDelegate {
+    private static let mugSide: CGFloat = 18
+    private static let maxRows = 15
+
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let mug = BeerMugView(side: StatusItemController.mugSide, compact: true)
     private let menu = NSMenu()
+    private let store = MenuStore(.shared)
     private var observation: AnyCancellable?
     private var refreshScheduled = false
     private var model: AppModel { AppModel.shared }
 
+    // Lignes du menu ouvert.
+    private var isOpen = false
+    private var rows: [String: NSMenuItem] = [:]
+    private var cardItem = NSMenuItem()
+    private var moreItem = NSMenuItem()
+    private var rowsSeparator = NSMenuItem.separator()
+    private var freeItem = NSMenuItem()
+    private var allItem = NSMenuItem()
+    private var checkItem = NSMenuItem()
+    private var stopItem = NSMenuItem()
+    private var actionsSeparator = NSMenuItem.separator()
+    /// Dernière ligne choisie, et quand elle a cessé de l'être (voir pressReturn).
+    private var lastHighlight: (item: NSMenuItem, until: Date?)?
+
     override init() {
         super.init()
-        item.button?.imagePosition = .imageLeading
+        if let button = item.button {
+            // Image vide : elle réserve la place de la chope, dessinée par-dessus en calques animés.
+            button.image = NSImage(size: NSSize(width: Self.mugSide, height: Self.mugSide))
+            button.imagePosition = .imageLeading
+            button.addSubview(mug)
+            button.postsFrameChangedNotifications = true
+            NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: button, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.placeMug() }
+            }
+        }
         menu.autoenablesItems = false
         menu.delegate = self
+        menu.minimumWidth = 340
         item.menu = menu
         // objectWillChange précède la modification : la mise à jour se fait au tour suivant de la boucle,
         // une seule fois pour toutes les modifications d'un même tour (une file qui avance en publie plusieurs).
@@ -26,27 +56,32 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     self.refreshScheduled = false
-                    self.refreshButton()
+                    self.refresh()
                 }
             }
         }
-        refreshButton()
+        refresh()
     }
 
-    private func refreshButton() {
+    private func refresh() {
+        let card = CardState(model)
+        if store.card != card { store.card = card }
+        refreshButton(card)
+        if isOpen { syncMenu() }
+    }
+
+    // MARK: Icône
+
+    private func refreshButton(_ card: CardState) {
         guard let button = item.button else { return }
-        let count = model.pendingCount
-        let busy = model.currentTask != nil
-        let symbol: String
-        if busy { symbol = "arrow.triangle.2.circlepath" }
-        else if !model.isOnline && count == 0 { symbol = "wifi.slash" }
-        else { symbol = count > 0 ? "mug.fill" : "mug" }
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Brasseur")
-        image?.isTemplate = true
-        if button.image?.name() != symbol {
-            image?.setName(symbol)
-            button.image = image
+        if mug.amber != model.amberMug || mug.state != card.mug {
+            mug.amber = model.amberMug
+            mug.state = card.mug
+            // Sur les autres écrans, macOS montre une copie figée de l'icône, refaite seulement quand
+            // le bouton se redessine : changer ses calques ne suffit pas.
+            button.needsDisplay = true
         }
+        let count = model.pendingCount
         let title = count > 0 ? "\(count)" : ""
         if button.title != title {
             button.attributedTitle = NSAttributedString(string: title, attributes: [
@@ -54,102 +89,247 @@ final class StatusItemController: NSObject, NSMenuDelegate {
                 .baselineOffset: 0,
             ])
         }
-        let summary = self.summary
-        button.toolTip = summary
-        // VoiceOver lit l'état, pas seulement le nom du symbole : « Brasseur, 4 mises à jour disponibles ».
-        var spoken = ["Brasseur", summary]
-        if let task = model.currentTask { spoken.append(tr("En cours : %@", task)) }
-        if !model.isOnline { spoken.append(tr("Hors ligne")) }
-        let label = spoken.joined(separator: ", ")
+        placeMug()
+        let summary = [card.title, card.detail].filter { !$0.isEmpty }.joined(separator: ", ")
+        if button.toolTip != summary { button.toolTip = summary }
+        // VoiceOver lit l'état, pas seulement le nom de l'app : « Brasseur, 4 mises à jour disponibles ».
+        let label = "Brasseur, " + summary
         if button.accessibilityLabel() != label { button.setAccessibilityLabel(label) }
     }
 
-    /// Mêmes mots que la fenêtre : des mises à jour « disponibles » (« en attente » veut dire « dans la file »).
-    /// Avant la lecture des paquets (ou si elle échoue, Homebrew absent par exemple), « Tout est à jour » serait faux.
-    private var summary: String {
-        if !model.loaded {
-            return model.loadError == nil ? tr("Lecture des paquets…") : tr("Impossible de lire les paquets")
-        }
-        let count = model.pendingCount
-        return count > 0 ? trn(count, "%d mise à jour disponible", "%d mises à jour disponibles") : tr("Tout est à jour")
+    /// La chope se pose exactement sur la place de l'image du bouton.
+    private func placeMug() {
+        guard let button = item.button, let cell = button.cell as? NSButtonCell else { return }
+        let place = cell.imageRect(forBounds: button.bounds)
+        let origin = NSPoint(x: place.midX - Self.mugSide / 2, y: place.midY - Self.mugSide / 2)
+        if mug.frame.origin != origin { mug.setFrameOrigin(origin) }
     }
 
     // MARK: Menu
 
-    /// Appelé juste avant l'ouverture du menu : son contenu suit l'état du moment.
+    /// Appelé juste avant l'ouverture du menu.
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        rows = [:]
+        lastHighlight = nil
+        store.highlighted = nil
+        store.packages = []
+        store.card = CardState(model)   // « il y a 5 minutes » : à l'heure de l'ouverture
+
+        cardItem = NSMenuItem(title: store.card.title, action: #selector(runCardAction), keyEquivalent: "")
+        cardItem.target = self
+        let card = NSHostingView(rootView: MenuCard(store: store) { [weak self] in self?.perform($0) })
+        fit(card, height: MenuCard.height)
+        cardItem.view = card
+        menu.addItem(cardItem)
+
+        moreItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        moreItem.isEnabled = false
+        menu.addItem(moreItem)
+        rowsSeparator = .separator()
+        menu.addItem(rowsSeparator)
+
+        // Les raccourcis sont ceux du menu Brew. Menu ouvert, macOS les transmet à Brasseur même s'il n'est pas
+        // l'app active ; une action passée dans le bouton de la carte garde le sien par sa ligne masquée.
+        freeItem = action("", "arrow.down.circle", key: "u", [.command, .shift]) { AppModel.shared.upgrade(.allExceptInUse) }
+        menu.addItem(freeItem)
+        allItem = action("", "square.and.arrow.down") { UpgradeConfirmation.upgradeAskingIfNeeded(.all) }
+        menu.addItem(allItem)
+        checkItem = action(tr("Rechercher les mises à jour"), "arrow.triangle.2.circlepath", key: "r") { AppModel.shared.checkForUpdates() }
+        menu.addItem(checkItem)
+        stopItem = action(tr("Arrêter les opérations"), "stop.circle", key: ".") { AppModel.shared.cancelAll() }
+        stopItem.isHidden = true
+        menu.addItem(stopItem)
+        actionsSeparator = .separator()
+        menu.addItem(actionsSeparator)
+
+        menu.addItem(action(tr("Ouvrir Brasseur"), "macwindow", key: "o") { AppDelegate.showMainWindow() })
+        menu.addItem(action(tr("Réglages…"), "gearshape", key: ",") { AppDelegate.showSettings() })
+        menu.addItem(action(tr("À propos de Brasseur"), "info.circle") { AppDelegate.showAbout() })
+        menu.addItem(action(tr("Quitter Brasseur"), "power", key: "q") { NSApp.terminate(nil) })
+
+        // Entrée ne déclenche pas une ligne dessinée par une vue : cette ligne masquée la reçoit et la transmet.
+        let enter = NSMenuItem(title: "", action: #selector(pressReturn), keyEquivalent: "\r")
+        enter.keyEquivalentModifierMask = []
+        enter.target = self
+        enter.isHidden = true
+        enter.allowsKeyEquivalentWhenHidden = true
+        menu.addItem(enter)
+
+        syncMenu()
+    }
+
+    func menuWillOpen(_ menu: NSMenu) { isOpen = true }
+    func menuDidClose(_ menu: NSMenu) { isOpen = false }
+
+    func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
+        if let item {
+            lastHighlight = (item, nil)
+        } else {
+            lastHighlight?.until = Date()
+        }
+        store.highlighted = rows.first { $0.value === item }?.key
+            ?? (item === cardItem && keyboardIsLatest ? MenuCard.id : nil)
+    }
+
+    /// Accorde les lignes du menu avec l'état du moment. Une ligne affichée ne disparaît pas sous le pointeur :
+    /// un paquet mis à jour reste en place, avec sa pastille verte, jusqu'à la fermeture du menu.
+    private func syncMenu() {
         let pending = model.pendingPackages
+        var shown: [MenuPackage] = store.packages.compactMap { row in
+            guard let now = model.installedPackage(row.package.kind, row.package.name), !model.isIgnored(now) else { return nil }
+            var package = now
+            if !now.outdated { package.latestVersion = row.package.latestVersion }
+            return MenuPackage(package: package, tags: tags(now))
+        }
+        for p in pending where shown.count < Self.maxRows && !shown.contains(where: { $0.id == p.id }) {
+            shown.append(MenuPackage(package: p, tags: tags(p)))
+        }
+        if store.packages != shown { store.packages = shown }
 
-        menu.addItem(info(summary))
-        if let task = model.currentTask { menu.addItem(info(tr("En cours : %@", task))) }
-        if !model.isOnline {
-            menu.addItem(info(tr("Hors ligne : vérifications en pause")))
-        } else if let error = model.lastCheckError {
-            menu.addItem(info(tr("La vérification a échoué : %@", error)))
-        } else if let date = model.lastCheck {
-            menu.addItem(info(tr("Dernière vérification : %@", relativeDate(date))))
+        for (id, row) in rows where !shown.contains(where: { $0.id == id }) {
+            menu.removeItem(row)
+            rows[id] = nil
+        }
+        for package in shown {
+            let row = rows[package.id] ?? addRow(package)
+            row.isEnabled = package.isSelectable
+            let p = package.package
+            row.toolTip = [p.versionChange, p.usageDescription].filter { !$0.isEmpty }.joined(separator: "\n")
         }
 
-        if !pending.isEmpty {
-            menu.addItem(.separator())
-            for p in pending.prefix(15) {
-                let id = p.id
-                // Un paquet utilisé (app ouverte, service, programme en cours) n'est jamais mis à jour
-                // sur un simple clic : une alerte dit ce qui sera fermé ou redémarré.
-                // Le nom affiché dans la fenêtre (« Docker Desktop », pas « docker-desktop ») et des versions courtes.
-                menu.addItem(action("\(p.title)  \(p.versionChange)" + suffix(p)) {
-                    UpgradeConfirmation.upgradeAskingIfNeeded(.ids([id]))
-                })
-            }
-            if pending.count > 15 { menu.addItem(info(trn(pending.count - 15, "… et %d autre", "… et %d autres"))) }
-            menu.addItem(.separator())
-            // Masqué à 0 (tout est utilisé) : une entrée toujours grisée n'apporte rien.
-            let free = pending.filter { !$0.inUse }.count
-            if free > 0 {
-                menu.addItem(action(tr("Mettre à jour les paquets non utilisés (%d)", free)) {
-                    AppModel.shared.upgrade(.allExceptInUse)
-                })
-            }
-            menu.addItem(action(tr("Tout mettre à jour (%d)", pending.count)) {
-                UpgradeConfirmation.upgradeAskingIfNeeded(.all)
-            })
-        }
+        let busy = model.isBusy, card = store.card
+        let hiddenCount = pending.filter { p in !shown.contains { $0.id == p.id } }.count
+        moreItem.isHidden = hiddenCount == 0
+        moreItem.title = trn(hiddenCount, "… et %d autre", "… et %d autres")
+        cardItem.isEnabled = card.action != nil
+        cardItem.title = card.title   // lu par VoiceOver
 
-        // Pas de raccourcis ici : quand Brasseur n'est pas l'app active, macOS ne lui transmet pas
-        // les touches tapées dans ce menu, et le raccourci affiché ne ferait rien.
-        menu.addItem(.separator())
-        let check = action(tr("Rechercher les mises à jour")) { AppModel.shared.checkForUpdates() }
-        check.isEnabled = model.isOnline   // grisé hors ligne, comme dans la fenêtre (la raison est en haut du menu)
-        menu.addItem(check)
-        if model.isBusy {
-            menu.addItem(action(tr("Arrêter les opérations")) { AppModel.shared.cancelAll() })
-        }
-        menu.addItem(.separator())
-        menu.addItem(action(tr("Ouvrir Brasseur")) { AppDelegate.showMainWindow() })
-        menu.addItem(action(tr("À propos de Brasseur")) { AppDelegate.showAbout() })
-        menu.addItem(action(tr("Réglages…")) { AppDelegate.showSettings() })
-        menu.addItem(action(tr("Quitter Brasseur")) { NSApp.terminate(nil) })
+        // Masqué à 0 (tout est utilisé) : une entrée toujours grisée n'apporte rien.
+        let free = pending.filter { !$0.inUse }.count
+        setHidden(freeItem, busy || !model.isOnline || free == 0 || (free == pending.count && card.action == .upgradeAll))
+        freeItem.title = tr("Mettre à jour les paquets non utilisés (%d)", free)
+        freeItem.isEnabled = !busy && model.isOnline && free > 0
+        // Seulement quand le bouton de la carte propose autre chose (après un échec, par exemple).
+        setHidden(allItem, busy || !model.isOnline || pending.isEmpty || card.action == .upgradeAll)
+        allItem.title = tr("Tout mettre à jour (%d)", pending.count)
+        setHidden(checkItem, busy || card.action == .check)
+        checkItem.isEnabled = model.isOnline && !busy   // grisé hors ligne, comme dans la fenêtre (la raison est dans la carte)
+        stopItem.isEnabled = busy
+        rowsSeparator.isHidden = shown.isEmpty
+        actionsSeparator.isHidden = freeItem.isHidden && allItem.isHidden && checkItem.isHidden
     }
 
-    /// Mêmes étiquettes que dans la fenêtre, pour savoir pourquoi un paquet n'est pas mis à jour seul.
-    private func suffix(_ p: BrewPackage) -> String {
-        var tags: [String] = []
-        if model.activeIDs.contains(p.id) { tags.append(tr("en cours")) }
-        else if model.queuedIDs.contains(p.id) { tags.append(tr("en attente")) }
-        if p.inUse { tags.append(tr("utilisé")) }
-        if p.needsAdmin { tags.append(tr("admin")) }
-        return tags.map { "  · " + $0 }.joined()
+    private func setHidden(_ item: NSMenuItem, _ hidden: Bool) {
+        if item.isHidden != hidden { item.isHidden = hidden }
     }
 
-    private func info(_ title: String) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        item.isEnabled = false
+    private func addRow(_ package: MenuPackage) -> NSMenuItem {
+        let id = package.id
+        let row = NSMenuItem(title: package.package.title, action: #selector(runRow), keyEquivalent: "")
+        row.target = self
+        row.representedObject = id
+        let view = MenuRowView(rootView: MenuPackageRow(store: store, id: id))
+        fit(view, height: MenuPackageRow.height)
+        view.onClick = { [weak self] in self?.choose(id) }
+        row.view = view
+        menu.insertItem(row, at: menu.index(of: moreItem))
+        rows[id] = row
+        return row
+    }
+
+    private func fit<Content>(_ view: NSHostingView<Content>, height: CGFloat) {
+        view.sizingOptions = []
+        view.frame = NSRect(x: 0, y: 0, width: menu.minimumWidth, height: height)
+        view.autoresizingMask = .width
+    }
+
+    private func tags(_ p: BrewPackage) -> [MenuPackage.Tag] {
+        if let step = model.progress?.step(p.id) {
+            switch step {
+            case .installing: return [.running]
+            case .done: return [.done]
+            case .failed: return [.failed]
+            case .waiting, .downloaded: return [model.progress?.current?.id == p.id ? .running : .queued]
+            }
+        }
+        if !p.outdated { return [.done] }
+        if model.activeIDs.contains(p.id) { return [.running] }
+        if model.queuedIDs.contains(p.id) { return [.queued] }
+        // Mêmes étiquettes que dans la fenêtre, pour savoir pourquoi un paquet n'est pas mis à jour seul.
+        var tags: [MenuPackage.Tag] = model.failedPackages.contains { $0.id == p.id } ? [.failed] : []
+        if p.inUse { tags.append(.inUse) }
+        if p.needsAdmin { tags.append(.admin) }
+        return tags
+    }
+
+    // MARK: Actions
+
+    private func action(_ title: String, _ symbol: String, key: String = "", _ modifiers: NSEvent.ModifierFlags = .command,
+                        _ handler: @escaping @MainActor () -> Void) -> NSMenuItem {
+        let item = ClosureMenuItem(title: title, handler: handler)
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        item.keyEquivalent = key
+        item.keyEquivalentModifierMask = modifiers
+        item.allowsKeyEquivalentWhenHidden = !key.isEmpty
         return item
     }
 
-    private func action(_ title: String, _ handler: @escaping @MainActor () -> Void) -> NSMenuItem {
-        ClosureMenuItem(title: title, handler: handler)
+    /// Un paquet utilisé (app ouverte, service, programme en cours) n'est jamais mis à jour
+    /// sur un simple clic : une alerte dit ce qui sera fermé ou redémarré.
+    private func choose(_ id: String) {
+        guard store.packages.first(where: { $0.id == id })?.isSelectable == true else { return }
+        closeThen { UpgradeConfirmation.upgradeAskingIfNeeded(.ids([id])) }
+    }
+
+    /// Bouton de la carte : le menu reste ouvert pour suivre la suite, sauf s'il faut poser une question.
+    private func perform(_ action: CardState.Action) {
+        switch action {
+        case .check: model.checkForUpdates()
+        case .stop: model.cancelAll()
+        case .upgradeAll: upgrade(.all, packages: model.pendingPackages)
+        case .retry(let ids): upgrade(.ids(ids), packages: model.pendingPackages.filter { ids.contains($0.id) })
+        }
+    }
+
+    private func upgrade(_ selection: AppModel.UpgradeSelection, packages: [BrewPackage]) {
+        if packages.contains(where: { $0.kind == .cask && $0.needsAdmin }) || UpgradeConfirmation(selection) != nil {
+            closeThen { UpgradeConfirmation.upgradeAskingIfNeeded(selection) }
+        } else {
+            model.upgrade(selection)
+        }
+    }
+
+    /// Ferme le menu d'abord : une alerte ne peut pas s'afficher pendant qu'il est ouvert.
+    private func closeThen(_ work: @escaping @MainActor () -> Void) {
+        menu.cancelTracking()
+        DispatchQueue.main.async { MainActor.assumeIsolated(work) }
+    }
+
+    @objc private func runCardAction() {
+        if let action = store.card.action { perform(action) }
+    }
+
+    @objc private func runRow(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? String { choose(id) }
+    }
+
+    @objc private func pressReturn() {
+        // Le menu retire la sélection juste avant d'envoyer Entrée ; plus ancienne, elle ne compte plus.
+        guard let last = lastHighlight, last.until.map({ Date().timeIntervalSince($0) < 0.2 }) ?? true else { return }
+        if last.item === cardItem {
+            runCardAction()
+        } else if let id = rows.first(where: { $0.value === last.item })?.key {
+            choose(id)
+        } else if last.item.isEnabled, menu.index(of: last.item) >= 0 {
+            menu.performActionForItem(at: menu.index(of: last.item))
+        }
+    }
+
+    /// La carte n'entoure son bouton que si elle est choisie avec les flèches, pas au passage du pointeur.
+    private var keyboardIsLatest: Bool {
+        func age(_ type: CGEventType) -> TimeInterval { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: type) }
+        return age(.keyDown) < age(.mouseMoved)
     }
 }
 

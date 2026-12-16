@@ -143,6 +143,11 @@ struct SettingsView: View {
             }
             Section(tr("Application")) {
                 Toggle(tr("Afficher l'icône dans le Dock"), isOn: $model.showInDock)
+                Picker(tr("Chope de la barre des menus"), selection: $model.amberMug) {
+                    Text(tr("Ambrée")).tag(true)
+                    Text(tr("Monochrome")).tag(false)
+                }
+                .pickerStyle(.segmented)
                 Toggle(tr("Ouvrir la fenêtre au lancement"), isOn: $model.openWindowAtLaunch)
                 Toggle(tr("Lancer à l'ouverture de session"), isOn: Binding(
                     get: { model.launchAtLogin }, set: { model.launchAtLogin = $0 }))

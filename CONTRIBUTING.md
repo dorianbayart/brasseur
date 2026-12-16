@@ -37,6 +37,9 @@ administrator password.
 | `Sources/Brasseur/ProcessScanner.swift` | Finds the packages in use from running processes |
 | `Sources/Brasseur/MainView.swift` and the other views | The window, search, package details, log and settings |
 | `Sources/Brasseur/StatusItem.swift` | The menu bar icon and its menu |
+| `Sources/Brasseur/MenuCard.swift` | The card and the package rows shown in that menu |
+| `Sources/Brasseur/BeerMug.swift` | The animated beer mug and the wave behind the card |
+| `Sources/Brasseur/UpgradeProgress.swift` | Follows an upgrade from brew's output |
 | `Sources/Brasseur/AdminPassword.swift` | The administrator password prompt (`sudo -A`) |
 | `Sources/Brasseur/Localization.swift` | Every interface text, in French and English |
 | `Sources/Brasseur/SelfTest.swift` | `--selftest` |
