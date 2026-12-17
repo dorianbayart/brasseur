@@ -113,13 +113,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
     }
 
-    /// Panneau « À propos » standard de macOS : icône, nom et version. Le sous-titre remplace celui
-    /// d'Info.plist, qui n'est pas traduit.
+    /// Panneau « À propos » standard de macOS : icône, nom, version, liens vers le site, GitHub et les dons.
+    /// Le sous-titre remplace celui d'Info.plist, qui n'est pas traduit ; `.version` vide masque le numéro de build.
     @MainActor static func showAbout() {
         NSApp.activate()
         NSApp.orderFrontStandardAboutPanel(options: [
+            .version: "",
+            .credits: aboutLinks,
             NSApplication.AboutPanelOptionKey(rawValue: "Copyright"): tr("Homebrew en pilote automatique"),
         ])
+    }
+
+    /// « Site · GitHub · Soutenir Brasseur », centré ; le site et le README s'ouvrent dans la langue de l'app.
+    /// Le README liste les trois pages de don (GitHub Sponsors, Ko-fi, Liberapay).
+    private static var aboutLinks: NSAttributedString {
+        let center = NSMutableParagraphStyle()
+        center.alignment = .center
+        let base: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+            .foregroundColor: NSColor.secondaryLabelColor,
+            .paragraphStyle: center,
+        ]
+        func link(_ title: String, _ url: URL?) -> NSAttributedString {
+            var attributes = base
+            attributes[.link] = url
+            return NSAttributedString(string: title, attributes: attributes)
+        }
+        let text = NSMutableAttributedString(attributedString: link(tr("Site"), HelpCommands.siteURL(en: "/", fr: "/fr/")))
+        let separator = NSAttributedString(string: "  ·  ", attributes: base)
+        text.append(separator)
+        text.append(link("GitHub", URL(string: HelpCommands.repository)))
+        text.append(separator)
+        text.append(link(tr("Soutenir Brasseur"), URL(string: HelpCommands.repository
+            + (L10n.isFrench ? "/blob/main/README.fr.md#soutenir-brasseur" : "/blob/main/README.md#support-brasseur"))))
+        return text
     }
 
     /// Les réglages sont une section de la fenêtre principale.
@@ -173,7 +200,8 @@ struct WindowCommands: Commands {
 struct HelpCommands: Commands {
     /// Adresses du site (voir site/build.py et l'en-tête des guides dans site/guides/<langue>/).
     private static let site = "https://brasseur.0xdba.dev"
-    private static let issues = "https://github.com/dorianbayart/brasseur/issues"
+    static let repository = "https://github.com/dorianbayart/brasseur"
+    private static let issues = repository + "/issues"
 
     private struct Guide {
         let title: String
@@ -213,7 +241,7 @@ struct HelpCommands: Commands {
     }
 
     /// Page du site dans la langue de l'app.
-    private static func siteURL(en: String, fr: String) -> URL? {
+    static func siteURL(en: String, fr: String) -> URL? {
         URL(string: site + (L10n.isFrench ? fr : en))
     }
 

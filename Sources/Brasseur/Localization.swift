@@ -181,6 +181,7 @@ private let englishStrings: [String: String] = [
     "À propos de Brasseur": "About Brasseur",
     "Homebrew en pilote automatique": "Homebrew on autopilot",
     "À propos": "About",
+    "Soutenir Brasseur": "Support Brasseur",
     "Questions fréquentes": "Frequently Asked Questions",
     "Mettre à jour Homebrew automatiquement": "Update Homebrew Automatically",
     "brew update ou brew upgrade": "brew update vs brew upgrade",
