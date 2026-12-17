@@ -161,8 +161,6 @@ h1 { margin-bottom: 20px; }
 .shot img { margin-inline: auto; }
 .shot figcaption { max-width: 36em; margin: 0 auto 20px; text-align: center; }
 .shot figcaption p { color: var(--muted); }
-.shot-pair { display: grid; gap: 32px; align-items: start; }
-@media (min-width: 860px) { .shot-pair { grid-template-columns: 1fr 1fr; } }
 
 /* Comparatif */
 .table-scroll { position: relative; overflow-x: auto; margin: 32px 0 40px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }

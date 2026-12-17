@@ -68,16 +68,14 @@
         <figcaption><h3>{{ t.shots.updates.title }}</h3><p>{{ t.shots.updates.text|md }}</p></figcaption>
         {{ pic.updates|raw }}
       </figure>
-      <div class="shot-pair">
-        <figure class="shot">
-          <figcaption><h3>{{ t.shots.menu.title }}</h3><p>{{ t.shots.menu.text|md }}</p></figcaption>
-          {{ pic.menu|raw }}
-        </figure>
-        <figure class="shot">
-          <figcaption><h3>{{ t.shots.settings.title }}</h3><p>{{ t.shots.settings.text|md }}</p></figcaption>
-          {{ pic.settings|raw }}
-        </figure>
-      </div>
+      <figure class="shot">
+        <figcaption><h3>{{ t.shots.menu.title }}</h3><p>{{ t.shots.menu.text|md }}</p></figcaption>
+        {{ pic.menu|raw }}
+      </figure>
+      <figure class="shot">
+        <figcaption><h3>{{ t.shots.settings.title }}</h3><p>{{ t.shots.settings.text|md }}</p></figcaption>
+        {{ pic.settings|raw }}
+      </figure>
       <figure class="shot">
         <figcaption><h3>{{ t.shots.installed.title }}</h3><p>{{ t.shots.installed.text|md }}</p></figcaption>
         {{ pic.installed|raw }}
