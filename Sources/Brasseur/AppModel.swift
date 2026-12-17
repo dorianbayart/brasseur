@@ -7,6 +7,13 @@ import UserNotifications
 
 /// État de l'application et toutes les opérations brew.
 /// Les opérations qui modifient brew passent par une file : une seule à la fois, dans l'ordre demandé.
+/// Dernière erreur à montrer dans le bandeau.
+struct OperationError {
+    let text: String
+    /// Se règle en autorisant Brasseur dans « Gestion des apps ».
+    var needsAppManagement = false
+}
+
 @MainActor
 final class AppModel: ObservableObject {
     static let shared = AppModel()
@@ -21,14 +28,16 @@ final class AppModel: ObservableObject {
     @Published private(set) var pendingTasks: [String] = []
     @Published private(set) var lastCheck: Date?
     @Published private(set) var lastCheckError: String?
-    @Published var lastOperationError: String?
-    /// Paquets en cours de mise à jour, et ceux qui attendent leur tour dans la file.
+    @Published var lastOperationError: OperationError?
+    /// Paquets en cours de mise à jour (ou apps à confier, par leur chemin), et ceux qui attendent leur tour dans la file.
     @Published private(set) var activeIDs = Set<String>()
     @Published private(set) var queuedIDs = Set<String>()
     /// Avancement de la mise à jour en cours (nil pour toute autre opération).
     @Published private(set) var progress: UpgradeProgress?
     /// Échec de la dernière mise à jour, jusqu'au prochain essai.
     @Published private(set) var upgradeFailure: UpgradeFailure?
+    /// Apps installées sans Homebrew, qu'il pourrait gérer (y compris celles qu'on ne veut plus voir proposées).
+    @Published private var handoverFound: [HandoverApp] = [] { didSet { publishHasHandover() } }
 
     // MARK: Réglages (persistés)
 
@@ -52,6 +61,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var ignored: Set<String> {
         didSet { defaults.set(Array(ignored), forKey: Keys.ignored); updateBadge() }
     }
+    /// Apps à ne plus proposer de confier à Homebrew : identifiant de l'app, et son nom pour les réglages.
+    @Published private(set) var handoverIgnored: [String: String] {
+        didSet { defaults.set(handoverIgnored, forKey: Keys.handoverIgnored); publishHasHandover() }
+    }
 
     static let checkLabel = tr("Recherche de mises à jour (brew update)")
     static func installLabel(_ name: String) -> String { tr("Installation de %@", name) }
@@ -71,7 +84,7 @@ final class AppModel: ObservableObject {
         static let restartServices = "restartServices", quitRelaunch = "quitAndRelaunch", notify = "notifyNewUpdates"
         static let autoUpgrade = "autoUpgrade", lastCleanup = "lastCleanup", selfUpdateAttempt = "selfUpdateAttempt"
         static let dock = "showInDock", openAtLaunch = "openWindowAtLaunch", ignored = "ignored", lastCheck = "lastCheck"
-        static let amberMug = "amberMenuBarMug"
+        static let amberMug = "amberMenuBarMug", handoverIgnored = "handoverIgnored"
     }
 
     private let defaults = UserDefaults.standard
@@ -114,6 +127,7 @@ final class AppModel: ObservableObject {
         amberMug = defaults.bool(forKey: Keys.amberMug)
         openWindowAtLaunch = defaults.bool(forKey: Keys.openAtLaunch)
         ignored = Set(defaults.stringArray(forKey: Keys.ignored) ?? [])
+        handoverIgnored = defaults.dictionary(forKey: Keys.handoverIgnored) as? [String: String] ?? [:]
         lastCheck = defaults.object(forKey: Keys.lastCheck) as? Date
     }
 
@@ -157,6 +171,17 @@ final class AppModel: ObservableObject {
     func isInstalled(_ kind: PackageKind, _ name: String) -> Bool {
         packages.contains { $0.kind == kind && $0.name == name }
     }
+
+    /// Apps proposées dans « À confier ».
+    var handoverApps: [HandoverApp] { handoverFound.filter { handoverIgnored[$0.bundleID] == nil } }
+    /// Séparé d'AppModel : la barre des menus n'a pas à se redessiner à chaque étape d'une mise à jour.
+    private func publishHasHandover() {
+        let has = !handoverApps.isEmpty
+        if WindowState.shared.hasHandover != has { WindowState.shared.hasHandover = has }
+    }
+    func isActiveOrQueued(_ id: String) -> Bool { activeIDs.contains(id) || queuedIDs.contains(id) }
+    /// Il reste des apps à confier, mais la personne ne veut plus qu'on les propose.
+    var handoverAllIgnored: Bool { !handoverFound.isEmpty && handoverApps.isEmpty }
 
     // MARK: Démarrage et planification
 
@@ -205,6 +230,7 @@ final class AppModel: ObservableObject {
         timers += [tick, usage]
 
         reportSelfUpdate()
+        Task.detached(priority: .background) { AppBackup.removeLeftovers() }
         // Chargement immédiat depuis l'état local de brew, puis vérification réseau si elle est due.
         enqueue(tr("Lecture des paquets installés")) { await self.reload() }
         scheduleTick()
@@ -417,6 +443,7 @@ final class AppModel: ObservableObject {
             loaded = true
             loadError = nil
             updateBadge()
+            refreshHandover()
         case .failure(let error):
             loadError = tr("brew a répondu dans un format que Brasseur ne comprend pas : %@", error.localizedDescription)
             appendLog(.error, loadError!)
@@ -479,6 +506,8 @@ final class AppModel: ObservableObject {
     }
 
     func refreshUsage() {
+        let found = markOpen(handoverFound)
+        if found != handoverFound { handoverFound = found }
         guard let runner, !packages.isEmpty else { return }
         let usage = ProcessScanner.usage(for: packages, prefix: runner.prefix)
         var changed = false
@@ -735,12 +764,7 @@ final class AppModel: ObservableObject {
             }
         }
 
-        for url in relaunch {
-            appendLog(.info, tr("Relance de %@…", url.deletingPathExtension().lastPathComponent))
-            let config = NSWorkspace.OpenConfiguration()
-            config.activates = false
-            _ = try? await NSWorkspace.shared.openApplication(at: url, configuration: config)
-        }
+        await self.relaunch(relaunch)
 
         if restartServices {
             for f in formulae where f.serviceRunning {
@@ -796,11 +820,25 @@ final class AppModel: ObservableObject {
     }
 
 
-    func runningApps(for p: BrewPackage) -> [NSRunningApplication] {
-        guard !p.appPaths.isEmpty else { return [] }
+    func runningApps(for p: BrewPackage) -> [NSRunningApplication] { runningApps(at: p.appPaths) }
+
+    private func runningApps(at paths: [String]) -> [NSRunningApplication] {
+        guard !paths.isEmpty else { return [] }
         return NSWorkspace.shared.runningApplications.filter { app in
             guard let path = app.bundleURL?.path else { return false }
-            return p.appPaths.contains { path == $0 || path.hasPrefix($0 + "/") }
+            return paths.contains { Self.isInside(path, $0) }
+        }
+    }
+
+    /// Le chemin est celui de l'app, ou d'un programme rangé dedans.
+    private static func isInside(_ path: String, _ app: String) -> Bool { path == app || path.hasPrefix(app + "/") }
+
+    private func relaunch(_ apps: [URL]) async {
+        for url in apps {
+            appendLog(.info, tr("Relance de %@…", url.deletingPathExtension().lastPathComponent))
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = false
+            _ = try? await NSWorkspace.shared.openApplication(at: url, configuration: config)
         }
     }
 
@@ -811,6 +849,187 @@ final class AppModel: ObservableObject {
             try? await Task.sleep(for: .milliseconds(500))
         }
         return apps.allSatisfy(\.isTerminated)
+    }
+
+    // MARK: Confier des apps à Homebrew
+
+    private var handoverScan: Task<Void, Never>?
+
+    /// Cherche les apps que Homebrew pourrait gérer, en arrière-plan (lecture seule).
+    func refreshHandover() {
+        guard runner != nil, loaded else { return }
+        let previous = handoverScan
+        handoverScan = Task { @MainActor in
+            await previous?.value
+            let online = isOnline
+            let packages = packages
+            let found = await Task.detached(priority: .background) {
+                HandoverScanner.scan(catalog: await HomebrewCatalog.current(online: online), packages: packages)
+            }.value
+            let marked = markOpen(found)
+            if marked != handoverFound { handoverFound = marked }
+        }
+    }
+
+    private func markOpen(_ apps: [HandoverApp]) -> [HandoverApp] {
+        guard !apps.isEmpty else { return apps }
+        let open = NSWorkspace.shared.runningApplications.compactMap { $0.bundleURL?.path }
+        return apps.map { app in
+            var app = app
+            app.isOpen = open.contains { Self.isInside($0, app.path) }
+            return app
+        }
+    }
+
+    func ignoreHandover(_ app: HandoverApp) { handoverIgnored[app.bundleID] = app.title }
+    func clearHandoverIgnored(_ bundleID: String) { handoverIgnored[bundleID] = nil }
+
+    static func handoverLabel(_ app: HandoverApp) -> String { tr("Passage de %@ à Homebrew", app.title) }
+
+    /// Confie des apps à Homebrew : il les rattache, et les remplace par sa version si elles sont en retard.
+    /// - Parameter approvedToClose: apps ouvertes que la personne a accepté de fermer puis relancer.
+    func handOver(_ requests: [HandoverRequest], approvedToClose: Set<String> = []) {
+        Task { @MainActor in await self.requestHandover(requests, approvedToClose: approvedToClose) }
+    }
+
+    private func requestHandover(_ requests: [HandoverRequest], approvedToClose: Set<String>) async {
+        var requests = requests.filter { !isActiveOrQueued($0.app.id) }
+        var password: String?
+        let admins = requests.filter(\.app.needsPassword)
+        if !admins.isEmpty {
+            switch await AdminPasswordPrompt.ask(operations: admins.map { Self.handoverLabel($0.app) },
+                                                 allowSkip: admins.count < requests.count) {
+            case .password(let secret): password = secret
+            case .skip: requests.removeAll { $0.app.needsPassword }
+            case .cancel: return
+            }
+        }
+        guard !requests.isEmpty else { return }
+        queuedIDs.formUnion(requests.map(\.app.id))
+        enqueue(requests.count == 1 ? Self.handoverLabel(requests[0].app)
+                                    : tr("Passage de %d apps à Homebrew", requests.count)) { [requests] in
+            await self.performHandover(requests, approvedToClose: approvedToClose, password: password)
+        }
+    }
+
+    private func performHandover(_ requests: [HandoverRequest], approvedToClose: Set<String>, password: String?) async {
+        defer { queuedIDs.subtract(requests.map(\.app.id)) }
+        guard isOnline else { fail(tr("Pas de connexion réseau : impossible de confier des apps à Homebrew.")); return }
+        let gen = generation
+        var done: [HandoverApp] = []
+        var failures: [(app: HandoverApp, reason: HandoverFailure)] = []
+        for (index, request) in requests.enumerated() where gen == generation {
+            let app = request.app
+            queuedIDs.remove(app.id)
+            activeIDs.insert(app.id)
+            defer { activeIDs.remove(app.id) }
+            if requests.count > 1 {
+                currentTask = Self.handoverLabel(app) + " (" + tr("%d sur %d", index + 1, requests.count) + ")"
+            }
+            switch await handOverWithBackup(request, mayClose: approvedToClose.contains(app.id), password: password, gen: gen) {
+            case nil: done.append(app)
+            case .stopped: break
+            case let reason?: failures.append((app, reason))
+            }
+        }
+        await reload()
+        let ids = Set(done.map(\.id))
+        handoverFound.removeAll { ids.contains($0.id) }
+        if !done.isEmpty {
+            appendLog(.success, tr("Géré par Homebrew maintenant : %@.", done.map(\.title).joined(separator: ", ")))
+        }
+        guard !failures.isEmpty else { return }
+        func titles(_ reason: HandoverFailure) -> String {
+            failures.filter { $0.reason == reason }.map(\.app.title).joined(separator: ", ")
+        }
+        var lines = failures.compactMap { if case .other(let text) = $0.reason { text } else { nil } }
+        let byBrew = titles(.brew), byMacOS = titles(.appManagement)
+        if !byBrew.isEmpty { lines.append(tr("Homebrew n'a pas pu prendre en charge : %@. La raison est dans le journal.", byBrew)) }
+        if !byMacOS.isEmpty { lines.append(tr("macOS empêche Brasseur de modifier %@. Autorisez Brasseur dans « Gestion des apps », puis réessayez.", byMacOS)) }
+        fail(lines.joined(separator: "\n"), needsAppManagement: !byMacOS.isEmpty)
+    }
+
+    /// Confie une app ; renvoie la raison d'un échec, ou nil si tout s'est bien passé.
+    /// - Parameter gen: après « Arrêter », `generation` n'a plus cette valeur : plus rien ne doit toucher à l'app.
+    private func handOverWithBackup(_ request: HandoverRequest, mayClose: Bool, password: String?, gen: Int) async -> HandoverFailure? {
+        let app = request.app, token = request.cask.token
+        // Le catalogue peut dater d'un jour : brew donne la version qu'il va vraiment installer.
+        let cask = await details(.cask, token)
+        guard gen == generation else { return .stopped }
+        guard let runner, let cask else {
+            return .other(tr("%@ : Homebrew n'a pas répondu, réessayez plus tard.", app.title))
+        }
+        let policy: BrewRunner.PasswordPolicy = password.map { .provided($0) } ?? .prompt(operation: Self.handoverLabel(app))
+        // --appdir : sans lui, brew chercherait dans /Applications une app rangée dans le dossier personnel.
+        func install(_ option: String) async -> CommandResult {
+            await runner.runRetryingBusyImage(["install", "--cask", option, "--yes", "--appdir=" + app.folder, token],
+                                              cancellable: true, password: policy, onLine: logSink)
+        }
+
+        let backup: AppBackup
+        do {
+            backup = try await Task.detached { try AppBackup(of: app.path) }.value
+        } catch {
+            return .other(tr("%@ n'a pas été confié à Homebrew : %@", app.title, error.localizedDescription))
+        }
+        let failure = await adoptOrReplace(app, with: cask, mayClose: mayClose, gen: gen, install: install)
+        do {
+            try await Task.detached {
+                try backup.restoreIfMissing()
+                backup.discard()
+            }.value
+        } catch {
+            // La copie reste en place : c'est la seule.
+            return .other(tr("%@ n'a pas pu être remis à sa place : %@", app.title, error.localizedDescription))
+        }
+        return failure
+    }
+
+    /// Rattache l'app si elle est à jour, sinon la remplace par la version de Homebrew.
+    private func adoptOrReplace(_ app: HandoverApp, with cask: PackageDetails, mayClose: Bool, gen: Int,
+                                install: (String) async -> CommandResult) async -> HandoverFailure? {
+        func failure(_ r: CommandResult) -> HandoverFailure {
+            if r.cancelled || gen != generation { return .stopped }
+            if r.timedOut { return .other(tr("%@ n'a pas été confié à Homebrew : %@", app.title, r.failureSummary)) }
+            return r.deniedByMacOS ? .appManagement : .brew
+        }
+
+        guard gen == generation else { return .stopped }
+        let installed = HandoverScanner.version(ofAppAt: app.path)
+        if !HandoverScanner.mustReplace(installed: installed, latest: cask.version, autoUpdates: cask.autoUpdates) {
+            let r = await install("--adopt")
+            if r.ok { return nil }
+            // brew refait les droits de l'app rattachée : sans l'autorisation « Gestion des apps », macOS l'en empêche,
+            // même avec sudo. Remplacer une app entière reste permis.
+            let reason = failure(r)
+            guard reason == .appManagement || (reason == .brew && r.appDiffersFromCask) else { return reason }
+            // Même version : celle de Homebrew peut prendre sa place. Sinon, ce serait peut-être un retour en arrière.
+            guard HandoverScanner.compare(installed, cask.version) == .same else {
+                return reason == .appManagement ? reason
+                    : .other(tr("%@ est plus récent que la version de Homebrew : réessayez quand Homebrew l'aura rattrapé.", app.title))
+            }
+            appendLog(.info, tr("%@ ne peut pas être pris en charge tel quel : Homebrew le remplace par la même version.", app.title))
+        }
+
+        let running = runningApps(at: [app.path])
+        if !running.isEmpty {
+            guard mayClose, quitAndRelaunch else {
+                return .other(tr("%@ est ouvert : fermez-le, puis confiez-le à Homebrew.", app.title))
+            }
+            appendLog(.info, tr("Fermeture de %@…", app.title))
+            guard await quit(running) else {
+                return gen != generation ? .stopped : .other(tr("%@ ne s'est pas fermé, peut-être parce qu'il attend une réponse dans une de ses fenêtres.", app.title))
+            }
+        }
+        // Arrêté pendant la fermeture : l'app n'est pas remplacée, seulement rouverte.
+        guard gen == generation else {
+            await relaunch(running.compactMap(\.bundleURL))
+            return .stopped
+        }
+        let r = await install("--force")
+        // Après un échec aussi : si brew a retiré l'app, elle est remise d'abord, et c'est à la personne de la rouvrir.
+        if FileManager.default.fileExists(atPath: app.path) { await relaunch(running.compactMap(\.bundleURL)) }
+        return r.ok ? nil : failure(r)
     }
 
     // MARK: Installer / désinstaller / entretien
@@ -1020,8 +1239,8 @@ final class AppModel: ObservableObject {
         LogStore.shared.append(LogLine(kind: kind, text: text))
     }
 
-    private func fail(_ message: String) {
-        lastOperationError = message
+    private func fail(_ message: String, needsAppManagement: Bool = false) {
+        lastOperationError = OperationError(text: message, needsAppManagement: needsAppManagement)
         appendLog(.error, message)
     }
 

@@ -24,8 +24,8 @@ Headless diagnostics, without opening a window:
 ```
 
 It reads brew's real state and prints a summary, in French: installed and outdated
-packages, packages in use, what automatic upgrades would handle, and apps that need the
-administrator password.
+packages, packages in use, what automatic upgrades would handle, apps that need the
+administrator password, and apps that could be handed over to Homebrew.
 
 ## Code layout
 
@@ -34,6 +34,7 @@ administrator password.
 | `Sources/Brasseur/AppModel.swift` | App state, scheduling, the operation queue, upgrades |
 | `Sources/Brasseur/BrewRunner.swift` | Runs `brew` (environment, low priority, password, cancellation) |
 | `Sources/Brasseur/BrewJSON.swift` | Parses brew's JSON output |
+| `Sources/Brasseur/Handover.swift` | Finds the apps installed without Homebrew that it could manage |
 | `Sources/Brasseur/ProcessScanner.swift` | Finds the packages in use from running processes |
 | `Sources/Brasseur/MainView.swift` and the other views | The window, search, package details, log and settings |
 | `Sources/Brasseur/StatusItem.swift` | The menu bar icon and its menu |

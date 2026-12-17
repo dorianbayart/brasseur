@@ -52,16 +52,13 @@ struct UpgradeConfirmation {
                         "%d paquets à mettre à jour sont utilisés en ce moment")
         }
 
-        let shown = 8
-        var lines = effects.prefix(shown).map { p, effect in
+        message = Self.message(effects.map { p, effect in
             switch effect {
             case .closesApp: return tr("%@ : l'app sera fermée puis relancée.", p.title)
             case .restartsService: return tr("%@ : le service sera redémarré.", p.title)
             case .replacedWhileRunning, nil: return tr("%@ est utilisé en ce moment (%@).", p.title, p.usageDescription)
             }
-        }
-        if effects.count > shown { lines.append(trn(effects.count - shown, "… et %d autre", "… et %d autres")) }
-        message = lines.joined(separator: "\n")
+        })
 
         let services = effects.filter { $0.1 == .restartsService }.count
         if effects.contains(where: { $0.1 == .closesApp }) {
@@ -71,6 +68,13 @@ struct UpgradeConfirmation {
         } else {
             confirmLabel = tr("Mettre à jour quand même")
         }
+    }
+
+    /// Une ligne par app ou paquet dérangé, sans que le dialogue dépasse l'écran.
+    static func message(_ lines: [String]) -> String {
+        let shown = 8
+        let more = lines.count > shown ? [trn(lines.count - shown, "… et %d autre", "… et %d autres")] : []
+        return (lines.prefix(shown) + more).joined(separator: "\n")
     }
 
     /// Choix sûr, proposé seulement s'il reste quelque chose à mettre à jour sans les paquets utilisés.
@@ -476,6 +480,23 @@ struct PackagesNotLoaded: View {
     }
 }
 
+/// À la place du bouton d'un paquet ou d'une app à confier : en cours, ou en attente dans la file.
+struct QueueState: View {
+    @ObservedObject private var model = AppModel.shared
+    let id: String
+
+    var body: some View {
+        if model.activeIDs.contains(id) {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text(tr("En cours…")).foregroundStyle(.secondary)
+            }
+        } else {
+            Label(tr("En attente…"), systemImage: "clock").foregroundStyle(.secondary)
+        }
+    }
+}
+
 /// Bouton « Mettre à jour » qui suit l'état du paquet dans la file.
 struct UpgradeButton: View {
     @ObservedObject private var model = AppModel.shared
@@ -485,14 +506,8 @@ struct UpgradeButton: View {
     let action: () -> Void
 
     var body: some View {
-        if model.activeIDs.contains(package.id) {
-            HStack(spacing: 6) {
-                ProgressView().controlSize(.small)
-                Text(tr("En cours…")).foregroundStyle(.secondary)
-            }
-        } else if model.queuedIDs.contains(package.id) {
-            Label(tr("En attente…"), systemImage: "clock")
-                .foregroundStyle(.secondary)
+        if model.isActiveOrQueued(package.id) {
+            QueueState(id: package.id)
         } else if prominent {
             Button(tr("Mettre à jour"), action: action)
                 .buttonStyle(.borderedProminent)
@@ -510,28 +525,46 @@ struct UpgradeButton: View {
 }
 
 struct NameCell: View {
-    let package: BrewPackage
+    let icon: PackageIcon
+    let title: String
+    var identifier: String?
+    let desc: String
+    let help: String
 
     var body: some View {
         HStack(spacing: 8) {
-            package.icon
+            icon
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     // Le nom passe avant l'identifiant : c'est l'identifiant qui se coupe en premier.
-                    Text(package.title).fontWeight(.medium).lineLimit(1).layoutPriority(1)
-                    if !package.displayName.isEmpty && package.displayName != package.name {
-                        Text(package.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(title).fontWeight(.medium).lineLimit(1).layoutPriority(1)
+                    if let identifier {
+                        Text(identifier).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
-                if !package.desc.isEmpty {
-                    Text(package.desc).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                if !desc.isEmpty {
+                    Text(desc).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
         }
         // Une ligne de table se lit d'un trait : nom, identifiant, description.
         .accessibilityElement(children: .combine)
         // Après le regroupement : posée avant, l'info-bulle était reprise par chaque texte (lue trois fois).
-        .help(package.desc)
+        .help(help)
+    }
+}
+
+extension NameCell {
+    init(package: BrewPackage) {
+        self.init(icon: package.icon, title: package.title,
+                  identifier: package.displayName.isEmpty || package.displayName == package.name ? nil : package.name,
+                  desc: package.desc, help: package.desc)
+    }
+
+    init(app: HandoverApp) {
+        self.init(icon: PackageIcon(kind: .cask, appPath: app.path), title: app.title,
+                  identifier: app.casks.map(\.token).joined(separator: ", "),
+                  desc: app.casks.first?.desc ?? "", help: app.path)
     }
 }
 
@@ -552,9 +585,11 @@ struct TitleAndActionsLayout: Layout {
             let t = title.sizeThatFits(ProposedViewSize(width: width, height: nil))
             return CGSize(width: width, height: t.height + spacing + a.height)
         }
-        // Taille idéale ou minimale : sur deux lignes, aussi étroite que les boutons.
-        let t = title.sizeThatFits(ProposedViewSize(width: a.width, height: nil))
-        return CGSize(width: a.width, height: t.height + spacing + a.height)
+        // Taille idéale ou minimale : sur deux lignes, aussi étroite que les boutons. Sans bouton, une largeur
+        // plancher : à largeur nulle, le titre se coupe lettre par lettre et étire la fenêtre au-delà de l'écran.
+        let width = max(a.width, 200)
+        let t = title.sizeThatFits(ProposedViewSize(width: width, height: nil))
+        return CGSize(width: width, height: t.height + spacing + a.height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -621,20 +656,28 @@ struct VersionCell: View {
     var body: some View {
         if package.outdated {
             let v = package.shortVersions
-            HStack(spacing: 4) {
-                VersionText(short: v.installed, full: package.installedVersion).foregroundStyle(.secondary)
-                Image(systemName: "arrow.right").font(.caption2).foregroundStyle(.secondary)
-                // Graisse moyenne plutôt que bleu pour la nouvelle version
-                // (bleu système 3,4:1 sur blanc, et invisible sur une ligne sélectionnée).
-                VersionText(short: v.latest, full: package.latestVersion).fontWeight(.medium)
-            }
-            // La flèche ne se lit pas : VoiceOver dit les deux versions avec leur rôle.
-            .accessibilityRepresentation {
-                Text(tr("Installée : %@. Disponible : %@.", package.installedVersion, package.latestVersion))
-            }
+            VersionChange(installed: VersionText(short: v.installed, full: package.installedVersion),
+                          latest: VersionText(short: v.latest, full: package.latestVersion))
         } else {
             VersionText(short: BrewPackage.shortVersion(package.installedVersion), full: package.installedVersion)
         }
+    }
+}
+
+struct VersionChange: View {
+    let installed: VersionText
+    let latest: VersionText
+
+    var body: some View {
+        HStack(spacing: 4) {
+            installed.foregroundStyle(.secondary)
+            Image(systemName: "arrow.right").font(.caption2).foregroundStyle(.secondary)
+            // Graisse moyenne plutôt que bleu pour la nouvelle version
+            // (bleu système 3,4:1 sur blanc, et invisible sur une ligne sélectionnée).
+            latest.fontWeight(.medium)
+        }
+        // La flèche ne se lit pas : VoiceOver dit les deux versions avec leur rôle.
+        .accessibilityRepresentation { Text(tr("Installée : %@. Disponible : %@.", installed.full, latest.full)) }
     }
 }
 

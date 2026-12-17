@@ -1,12 +1,13 @@
 import SwiftUI
 
 enum SidebarItem: String, Hashable, CaseIterable {
-    case updates, installed, search, log
+    case updates, installed, handover, search, log
 
     var title: String {
         switch self {
         case .updates: return tr("Mises à jour")
         case .installed: return tr("Installés")
+        case .handover: return tr("À confier")
         case .search: return tr("Rechercher")
         case .log: return tr("Journal")
         }
@@ -16,24 +17,32 @@ enum SidebarItem: String, Hashable, CaseIterable {
         switch self {
         case .updates: return "arrow.down.circle"
         case .installed: return "shippingbox"
+        case .handover: return "tray.and.arrow.down"
         case .search: return "magnifyingglass"
         case .log: return "text.alignleft"
         }
     }
 
-    /// ⌘1 à ⌘4, dans l'ordre de la barre latérale.
-    var shortcut: KeyEquivalent {
+    /// ⌘1 à ⌘4, dans l'ordre de la barre latérale. « À confier » n'en a pas : la section ne fait que passer,
+    /// et les autres gardent toujours le même.
+    var shortcut: KeyboardShortcut? {
         switch self {
-        case .updates: return "1"
-        case .installed: return "2"
-        case .search: return "3"
-        case .log: return "4"
+        case .updates: return KeyboardShortcut("1")
+        case .installed: return KeyboardShortcut("2")
+        case .handover: return nil
+        case .search: return KeyboardShortcut("3")
+        case .log: return KeyboardShortcut("4")
         }
     }
 
     /// Sections qui ont un champ de recherche (⌘F) et un inspecteur.
     var isSearchable: Bool { self == .installed || self == .search }
-    var hasInspector: Bool { self != .log }
+    var hasInspector: Bool { self != .log && self != .handover }
+
+    /// Sections affichées. « À confier » n'apparaît que s'il y a des apps à proposer, et reste tant qu'on la regarde.
+    @MainActor static var visible: [SidebarItem] {
+        allCases.filter { $0 != .handover || WindowState.shared.section == .handover || WindowState.shared.hasHandover }
+    }
 }
 
 /// État de la fenêtre principale partagé avec les menus : section affichée, inspecteur, demande de focus (⌘F).
@@ -53,6 +62,8 @@ final class WindowState: ObservableObject {
     @Published var showInspector: Bool {
         didSet { defaults.set(showInspector, forKey: "showInspector") }
     }
+    /// Il y a des apps à confier à Homebrew (tenu à jour par AppModel).
+    @Published var hasHandover = false
     /// La section affichée a exactement une ligne choisie, donc quelque chose à montrer dans l'inspecteur.
     @Published var hasInspectedItem = false
     /// Inspecteur replié par macOS faute de place (ou refermé en tirant son bord) : ce n'est pas un choix
@@ -62,7 +73,8 @@ final class WindowState: ObservableObject {
     @Published private(set) var searchFocusRequest = 0
 
     private init() {
-        section = SidebarItem(rawValue: defaults.string(forKey: "section") ?? "") ?? .updates
+        let last = SidebarItem(rawValue: defaults.string(forKey: "section") ?? "") ?? .updates
+        section = last == .handover ? .updates : last   // rien à confier, peut-être, cette fois-ci
         showInspector = defaults.object(forKey: "showInspector") as? Bool ?? true
     }
 
@@ -111,7 +123,7 @@ struct MainView: View {
     var body: some View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
             List(selection: section) {
-                ForEach(SidebarItem.allCases, id: \.self) { item in
+                ForEach(SidebarItem.visible, id: \.self) { item in
                     Label(item.title, systemImage: item.systemImage)
                         .badge(badge(item))
                         .tag(item)
@@ -124,7 +136,8 @@ struct MainView: View {
         } detail: {
             VStack(spacing: 0) {
                 if let error = model.lastOperationError {
-                    Banner(text: error, style: .error,
+                    Banner(text: error.text, style: .error,
+                           fix: error.needsAppManagement ? (tr("Ouvrir « Gestion des apps »"), Self.openAppManagement) : nil,
                            onOpen: ui.section == .log ? nil : { ui.section = .log },
                            onClose: { model.lastOperationError = nil })
                 }
@@ -137,6 +150,7 @@ struct MainView: View {
                     switch ui.section {
                     case .updates: UpdatesView()
                     case .installed: InstalledView()
+                    case .handover: HandoverView()
                     case .search: SearchView()
                     case .log: LogView()
                     }
@@ -172,11 +186,16 @@ struct MainView: View {
         }
     }
 
+    private static func openAppManagement() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles")!)
+    }
+
     private func badge(_ item: SidebarItem) -> Int {
         switch item {
         case .updates: return model.pendingCount
         // Comme la liste par défaut : les apps et les formules installées à la main, sans les dépendances.
         case .installed: return model.packages.filter { !$0.isDependency }.count
+        case .handover: return model.handoverApps.count
         case .search, .log: return 0
         }
     }
@@ -186,6 +205,8 @@ struct Banner: View {
     enum Style { case error, info }
     let text: String
     let style: Style
+    /// Ce qui règle le problème, quand Brasseur le sait.
+    var fix: (label: String, action: () -> Void)?
     /// Ouvre le journal (clic sur le bandeau ou sur « Voir le journal »).
     var onOpen: (() -> Void)?
     let onClose: (() -> Void)?
@@ -202,6 +223,7 @@ struct Banner: View {
                 // Sur le texte seulement : posée sur tout le bandeau, l'aide passait aussi aux boutons
                 // (VoiceOver annonçait « Cliquez pour ouvrir le journal » sur « Fermer »).
                 .help(onOpen == nil ? "" : tr("Cliquez pour ouvrir le journal"))
+            if let fix { Button(fix.label, action: fix.action).controlSize(.small) }
             if let onOpen {
                 Button(tr("Voir le journal"), action: onOpen).buttonStyle(.link)
             }
@@ -303,12 +325,7 @@ struct StatusBadges: View {
                 ForEach(chips.indices, id: \.self) { chips[$0] }
             }
         } else {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 4) { ForEach(chips.indices, id: \.self) { chips[$0] } }
-                HStack(spacing: 3) { ForEach(chips.indices, id: \.self) { chips[$0].compact } }
-            }
-            // Une cellule de table = une phrase pour VoiceOver (« utilisé, admin »), en mode compact aussi.
-            .accessibilityElement(children: .combine)
+            ChipCell(chips: chips)
         }
     }
 
@@ -320,7 +337,7 @@ struct StatusBadges: View {
         } else if model.queuedIDs.contains(package.id) {
             chips.append(Chip(text: tr("en attente"), symbol: "clock.fill", tone: .activity, help: tr("Attend son tour pour être mis à jour")))
         }
-        if package.inUse { chips.append(Chip(text: tr("utilisé"), symbol: "play.circle.fill", tone: .running, help: package.usageDescription)) }
+        if package.inUse { chips.append(.inUse(help: package.usageDescription)) }
         if package.extensionActive {
             chips.append(Chip(text: tr("extension"), symbol: "puzzlepiece.extension.fill", tone: .running,
                               help: tr("Extension lancée par macOS (widget…) : %@. Elle ne bloque pas la mise à jour.",
@@ -333,6 +350,20 @@ struct StatusBadges: View {
         if package.isDependency { chips.append(Chip(text: tr("dépendance"), symbol: "link", tone: .neutral, help: tr("Installé parce qu'un autre paquet en a besoin"))) }
         if package.deprecated { chips.append(Chip(text: tr("obsolète"), symbol: "exclamationmark.triangle.fill", tone: .problem, help: tr("Obsolète ou désactivé dans Homebrew"))) }
         return chips
+    }
+}
+
+/// Les pastilles d'une cellule de table : sans leur mot quand la colonne est trop étroite.
+struct ChipCell: View {
+    let chips: [Chip]
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) { ForEach(chips.indices, id: \.self) { chips[$0] } }
+            HStack(spacing: 3) { ForEach(chips.indices, id: \.self) { chips[$0].compact } }
+        }
+        // Une cellule de table = une phrase pour VoiceOver (« utilisé, admin »), en mode compact aussi.
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -398,6 +429,10 @@ struct Chip: View {
              help: tr("Demande le mot de passe administrateur : Brasseur ne le met jamais à jour tout seul"))
     }
 
+    static func inUse(help: String) -> Chip {
+        Chip(text: tr("utilisé"), symbol: "play.circle.fill", tone: .running, help: help)
+    }
+
     var compact: Chip {
         var chip = self
         chip.isCompact = true
@@ -418,8 +453,10 @@ struct Chip: View {
         .background(Capsule().fill(selected ? AnyShapeStyle(.quaternary) : AnyShapeStyle(tone.fill())))
         // Jamais de mot coupé (« ut… ») : faute de place, StatusBadges passe aux symboles seuls.
         .fixedSize()
-        .help(isCompact ? (help.isEmpty ? text : text + "\n" + help) : help)
-        .accessibilityElement(children: .combine)
+        // .ignore et non .combine : sans texte visible, il n'y a rien à regrouper et VoiceOver sautait la pastille.
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)
+        .accessibilityAddTraits(.isStaticText)
+        .help(isCompact ? (help.isEmpty ? text : text + "\n" + help) : help)
     }
 }

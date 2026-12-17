@@ -105,7 +105,7 @@ title = "Léger et discret"
 items = [
   "**Priorité basse** (`taskpolicy`), un téléchargement à la fois.",
   "**En pause** sans réseau ou en veille. Une mise à jour qui échoue est retentée plus tard.",
-  "**Pas de compte, pas de statistiques, pas de serveur :** seules les icônes des paquets sont téléchargées, sur leur site.",
+  "**Pas de compte, pas de statistiques, pas de serveur :** Brasseur télécharge seulement les icônes des paquets, sur leur site, et la liste publique des apps de Homebrew.",
   "**Logiciel libre** sous [licence AGPL-3.0](https://github.com/dorianbayart/brasseur/blob/main/LICENSE), en français et en anglais.",
 ]
 
@@ -206,7 +206,7 @@ a = [
 [[faq.items]]
 q = "Brasseur collecte-t-il des données ?"
 a = [
-  "Non. Pas de compte, pas de statistiques, pas de serveur. Brasseur télécharge seulement les icônes des paquets, sur leur site, et ce site n'a ni cookies ni statistiques.",
+  "Non. Pas de compte, pas de statistiques, pas de serveur. Brasseur télécharge seulement les icônes des paquets, sur leur site, et la liste publique des apps de Homebrew. Ce site n'a ni cookies ni statistiques.",
 ]
 
 [[faq.items]]

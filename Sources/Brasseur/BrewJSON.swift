@@ -88,6 +88,9 @@ struct ArtifactJSON: Decodable {
     /// brew passera par sudo : installeur .pkg, ou désinstallation (exécutée à chaque mise à jour)
     /// qui touche au système (services launchd, reçus pkgutil, extensions noyau, fichiers hors du dossier personnel).
     var needsAdmin = false
+    var isInstaller = false
+    /// Textes des directives `uninstall` et `zap`.
+    var hints: [String] = []
 
     private struct Key: CodingKey {
         var stringValue: String
@@ -102,16 +105,21 @@ struct ArtifactJSON: Decodable {
         if keys.contains("app") || keys.contains("suite"), let k = Key(stringValue: "target") {
             appTarget = try? c.decode(String.self, forKey: k)
         }
-        needsAdmin = keys.contains("pkg") || keys.contains("installer")
+        isInstaller = keys.contains("pkg") || keys.contains("installer")
+        needsAdmin = isInstaller
         if keys.contains("uninstall"), let k = Key(stringValue: "uninstall"),
            let directives = try? c.decode([[String: JSONValue]].self, forKey: k) {
             let systemKeys: Set<String> = ["pkgutil", "kext", "launchctl", "script", "early_script"]
             for directive in directives {
+                hints += directive.values.flatMap(\.strings)
                 if !systemKeys.isDisjoint(with: directive.keys) { needsAdmin = true }
                 if let deleted = directive["delete"]?.strings, deleted.contains(where: { $0.hasPrefix("/") }) {
                     needsAdmin = true
                 }
             }
+        }
+        if keys.contains("zap"), let k = Key(stringValue: "zap"), let zap = try? c.decode(JSONValue.self, forKey: k) {
+            hints += zap.strings
         }
     }
 }

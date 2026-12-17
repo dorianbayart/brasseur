@@ -30,6 +30,12 @@ enum SelfTest {
                 print("admin: " + list.filter(\.needsAdmin).map(\.name).joined(separator: ", "))
                 print("exemples:")
                 for p in outdatedList.prefix(5) { print("  \(p.id) \(p.installedVersion) -> \(p.latestVersion) greedyOnly=\(p.greedyOnly) apps=\(p.appPaths)") }
+                let catalog = await HomebrewCatalog.current(online: true)
+                print("catalogue: \(catalog.count) apps ; à confier:")
+                for app in HandoverScanner.scan(catalog: catalog, packages: list) {
+                    let casks = app.requests.map { "\($0.cask.token) \($0.cask.version) \($0.replacesApp ? "remplacée" : "rattachée")" }
+                    print("  \(app.path) \(app.version ?? "?") -> \(casks.joined(separator: " | "))\(app.needsPassword ? " (mot de passe)" : "")")
+                }
                 let results = BrewParser.searchResults(q.stdoutString)
                 print("recherche 'chromium': \(results.count) résultats, ex. \(results.prefix(3).map { "\($0.id) [\($0.displayName)] \($0.desc)" })")
                 let counter = LineCounter()

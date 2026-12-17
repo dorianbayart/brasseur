@@ -17,6 +17,11 @@ struct CommandResult: Sendable {
         (stderr + "\n" + stdoutString).range(of: #"curl: \((6|7|18|28|35|52|55|56)\)"#, options: .regularExpression) != nil
     }
 
+    /// macOS a refusé que brew modifie un fichier, par exemple sans l'autorisation « Gestion des apps ».
+    var deniedByMacOS: Bool { (stderr + stdoutString).contains("Operation not permitted") }
+    /// `--adopt` : l'app installée n'est pas celle du cask.
+    var appDiffersFromCask: Bool { (stderr + stdoutString).contains("is different from the one being installed") }
+
     /// Dernières lignes utiles pour expliquer un échec.
     var failureSummary: String {
         if cancelled { return tr("Opération arrêtée.") }

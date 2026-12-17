@@ -105,7 +105,7 @@ title = "Light and private"
 items = [
   "**Low priority** (`taskpolicy`), one download at a time.",
   "**Pauses** while offline or asleep, and retries a failed upgrade later.",
-  "**No account, no analytics, no server:** only package icons are downloaded, from their websites.",
+  "**No account, no analytics, no server:** only package icons, from their websites, and Homebrew's public list of apps are downloaded.",
   "**Free software** under the [AGPL-3.0 license](https://github.com/dorianbayart/brasseur/blob/main/LICENSE), in English and French.",
 ]
 
@@ -206,7 +206,7 @@ a = [
 [[faq.items]]
 q = "Does Brasseur collect any data?"
 a = [
-  "No. No account, no analytics, no server. Brasseur only downloads package icons from their websites, and this website has no cookies or analytics either.",
+  "No. No account, no analytics, no server. Brasseur only downloads package icons from their websites and Homebrew's public list of apps. This website has no cookies or analytics either.",
 ]
 
 [[faq.items]]

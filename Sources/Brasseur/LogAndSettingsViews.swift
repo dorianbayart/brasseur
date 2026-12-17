@@ -110,6 +110,15 @@ struct SettingsView: View {
     @ObservedObject private var model = AppModel.shared
     @ObservedObject private var icons = IconStore.shared
 
+    private func ignoredRow(_ name: String, remove: @escaping () -> Void) -> some View {
+        HStack {
+            Text(name)
+            Spacer()
+            Button(tr("Retirer"), action: remove).controlSize(.small)
+                .accessibilityLabel(tr("Retirer %@", name))
+        }
+    }
+
     var body: some View {
         Form {
             Section(tr("Vérification")) {
@@ -162,13 +171,17 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(model.ignored.sorted(), id: \.self) { id in
-                        HStack {
-                            // Le nom affiché ailleurs (« Docker Desktop »), ou l'identifiant si le paquet n'est plus installé.
-                            Text(model.packages.first { $0.id == id }?.title
-                                 ?? id.split(separator: ":", maxSplits: 1).last.map(String.init) ?? id)
-                            Spacer()
-                            Button(tr("Retirer")) { model.clearIgnored(id) }.controlSize(.small)
-                        }
+                        // Le nom affiché ailleurs (« Docker Desktop »), ou l'identifiant si le paquet n'est plus installé.
+                        ignoredRow(model.packages.first { $0.id == id }?.title
+                                   ?? id.split(separator: ":", maxSplits: 1).last.map(String.init) ?? id) { model.clearIgnored(id) }
+                    }
+                }
+            }
+            // Affichée seulement quand elle sert : sinon rien ne dit de quelles apps il s'agit.
+            if !model.handoverIgnored.isEmpty {
+                Section(tr("Apps à ne plus proposer de confier à Homebrew")) {
+                    ForEach(model.handoverIgnored.sorted { $0.value.localizedStandardCompare($1.value) == .orderedAscending }, id: \.key) { id, name in
+                        ignoredRow(name) { model.clearHandoverIgnored(id) }
                     }
                 }
             }

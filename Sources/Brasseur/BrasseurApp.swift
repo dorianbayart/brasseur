@@ -152,7 +152,7 @@ struct WindowCommands: Commands {
         }
         // Présentation : les sections de la barre latérale (⌘1 à ⌘4) et l'inspecteur (⌃⌘I).
         CommandGroup(before: .sidebar) {
-            ForEach(SidebarItem.allCases, id: \.self) { item in
+            ForEach(SidebarItem.visible, id: \.self) { item in
                 Button(item.title) {
                     WindowState.shared.section = item
                     AppDelegate.showMainWindow()

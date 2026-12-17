@@ -370,6 +370,69 @@ private let englishStrings: [String: String] = [
     "Vie privée : chaque site reçoit une demande de votre Mac. Option désactivée : une icône générique.":
         "Privacy: each website receives a request from your Mac. When off: a generic icon.",
 
+    // Confier des apps à Homebrew
+    "À confier": "To Adopt",
+    "%d app à confier à Homebrew": "%d app Homebrew can adopt",
+    "%d apps à confier à Homebrew": "%d apps Homebrew can adopt",
+    "%d app à confier à Homebrew…": "%d app Homebrew can adopt…",
+    "%d apps à confier à Homebrew…": "%d apps Homebrew can adopt…",
+    "Rien à confier à Homebrew": "Nothing to adopt",
+    "Vous l'avez installée vous-même. Une fois confiée, elle est mise à jour avec les autres.":
+        "You installed it yourself. Once adopted, it's updated along with the others.",
+    "Ses mises à jour attendront votre mot de passe.": "Its updates will wait for your password.",
+    "Vous les avez installées vous-même. Une fois confiées, elles sont mises à jour avec les autres.":
+        "You installed them yourself. Once adopted, they're updated along with the others.",
+    "Les mises à jour des apps « admin » attendront votre mot de passe.": "Updates for “admin” apps will wait for your password.",
+    "Une fois confiée, ses mises à jour demanderont le mot de passe administrateur : Brasseur ne la mettra jamais à jour tout seul":
+        "Once adopted, its updates will require the administrator password: Brasseur will never upgrade it on its own",
+    "Vous ne voulez plus qu'on vous propose les apps restantes. Leur liste est en bas des Réglages.":
+        "You chose not to be asked about the remaining apps. They're listed at the bottom of Settings.",
+    "À fermer d'abord": "Quit it first",
+    "Fermez l'app pour pouvoir la confier, ou activez « Fermer puis relancer les apps ouvertes » dans les Réglages.":
+        "Quit the app so it can be adopted, or turn on “Quit and relaunch open apps” in Settings.",
+    "Autres actions": "More Actions",
+    "Autres actions pour %@": "More actions for %@",
+    "Homebrew gère déjà toutes les apps qu'il connaît sur ce Mac.": "Homebrew already manages every app it knows on this Mac.",
+    "Confier": "Adopt",
+    "Tout confier (%d)": "Adopt All (%d)",
+    "Choisir…": "Choose…",
+    "Confier %@ à Homebrew": "Adopt %@ with Homebrew",
+    "Confier %@ à Homebrew ?": "Adopt %@ with Homebrew?",
+    "Confier %d apps à Homebrew": "Adopt %d Apps with Homebrew",
+    "Choisir l'édition de %@": "Choose the edition of %@",
+    "Homebrew a plusieurs éditions de cette app : choisissez la vôtre.": "Homebrew has several editions of this app: choose yours.",
+    "Homebrew installe sa version à la place de celle-ci. Vos données et vos réglages restent.":
+        "Homebrew installs its version in place of this one. Your data and settings stay.",
+    "Homebrew prend cette app en charge, dans la version que vous avez.": "Homebrew adopts this app, in the version you have.",
+    "macOS empêche Brasseur de modifier %@. Autorisez Brasseur dans « Gestion des apps », puis réessayez.":
+        "macOS prevents Brasseur from modifying %@. Allow Brasseur in “App Management”, then try again.",
+    "Ouvrir « Gestion des apps »": "Open “App Management”",
+    "Homebrew n'a pas pu prendre en charge : %@. La raison est dans le journal.":
+        "Homebrew couldn't adopt: %@. See the log for the reason.",
+    "%@ ne peut pas être pris en charge tel quel : Homebrew le remplace par la même version.":
+        "%@ can't be adopted as is: Homebrew is replacing it with the same version.",
+    "L'app est ouverte en ce moment": "The app is open right now",
+    "Retirer %@": "Remove %@",
+    "Ne plus proposer": "Don't Suggest Again",
+    "Apps à ne plus proposer de confier à Homebrew": "Apps not suggested for Homebrew",
+    "Une des apps à confier est ouverte": "One of the apps to adopt is open",
+    "%d apps à confier sont ouvertes": "%d apps to adopt are open",
+    "Fermer, confier et relancer": "Quit, Adopt and Relaunch",
+    "Confier seulement l'autre app": "Adopt Only the Other App",
+    "Confier seulement les %d autres apps": "Adopt Only the %d Other Apps",
+    "Passage de %@ à Homebrew": "Adopting %@ with Homebrew",
+    "Passage de %d apps à Homebrew": "Adopting %d apps with Homebrew",
+    "Géré par Homebrew maintenant : %@.": "Now managed by Homebrew: %@.",
+    "Pas de connexion réseau : impossible de confier des apps à Homebrew.": "No network connection: can't adopt apps.",
+    "%@ : Homebrew n'a pas répondu, réessayez plus tard.": "%@: Homebrew didn't answer, try again later.",
+    "%@ n'a pas été confié à Homebrew : %@": "%@ wasn't adopted: %@",
+    "%@ est plus récent que la version de Homebrew : réessayez quand Homebrew l'aura rattrapé.":
+        "%@ is newer than Homebrew's version: try again once Homebrew has caught up.",
+    "%@ est ouvert : fermez-le, puis confiez-le à Homebrew.": "%@ is open: quit it, then adopt it.",
+    "%@ ne s'est pas fermé, peut-être parce qu'il attend une réponse dans une de ses fenêtres.":
+        "%@ didn't quit, maybe because it's waiting for an answer in one of its windows.",
+    "%@ n'a pas pu être remis à sa place : %@": "%@ couldn't be put back in place: %@",
+
     // Confirmation avant de mettre à jour des paquets utilisés
     "Un des paquets à mettre à jour est utilisé en ce moment": "One of the packages to upgrade is in use",
     "%d paquets à mettre à jour sont utilisés en ce moment": "%d packages to upgrade are in use",

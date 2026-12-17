@@ -29,6 +29,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var checkItem = NSMenuItem()
     private var stopItem = NSMenuItem()
     private var actionsSeparator = NSMenuItem.separator()
+    private var handoverItem = NSMenuItem()
+    private var handoverSeparator = NSMenuItem.separator()
     /// Dernière ligne choisie, et quand elle a cessé de l'être (voir pressReturn).
     private var lastHighlight: (item: NSMenuItem, until: Date?)?
 
@@ -142,6 +144,14 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(stopItem)
         actionsSeparator = .separator()
         menu.addItem(actionsSeparator)
+        // Ouvre la liste sans rien lancer : c'est là qu'on voit quelle app va avec quel cask.
+        handoverItem = action("", "tray.and.arrow.down") {
+            WindowState.shared.section = .handover
+            AppDelegate.showMainWindow()
+        }
+        menu.addItem(handoverItem)
+        handoverSeparator = .separator()
+        menu.addItem(handoverSeparator)
 
         menu.addItem(action(tr("Ouvrir Brasseur"), "macwindow", key: "o") { AppDelegate.showMainWindow() })
         menu.addItem(action(tr("Réglages…"), "gearshape", key: ",") { AppDelegate.showSettings() })
@@ -218,6 +228,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         stopItem.isEnabled = busy
         rowsSeparator.isHidden = shown.isEmpty
         actionsSeparator.isHidden = freeItem.isHidden && allItem.isHidden && checkItem.isHidden
+        let handover = model.handoverApps.count
+        setHidden(handoverItem, handover == 0)
+        handoverSeparator.isHidden = handover == 0
+        handoverItem.title = trn(handover, "%d app à confier à Homebrew…", "%d apps à confier à Homebrew…")
     }
 
     private func setHidden(_ item: NSMenuItem, _ hidden: Bool) {
