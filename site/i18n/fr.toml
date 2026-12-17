@@ -82,7 +82,7 @@ title = "Fonctionnalités"
 [[features.groups]]
 title = "Mises à jour automatiques"
 items = [
-  "**Vérification régulière :** `brew update` et `brew outdated`, de toutes les heures à une fois par jour.",
+  "**Vérification régulière :** `brew update` et `brew outdated`, toutes les 4 heures, tous les jours ou tous les 7 jours, au choix.",
   "**Mise à jour automatique** des formules et des casks, sans terminal.",
   "**Toutes les apps :** celles qui se mettent à jour elles-mêmes (Chrome, Slack, VS Code…) aussi (`--greedy`).",
   "**Les apps installées à la main :** Brasseur repère celles que Homebrew connaît, et les lui confie en un clic.",

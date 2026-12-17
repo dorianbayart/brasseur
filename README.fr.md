@@ -33,7 +33,7 @@ brew install dorianbayart/tap/brasseur
 ```
 
 Ouvrez ensuite Brasseur et cochez **Lancer à l'ouverture de session** dans ses réglages.
-Par défaut, il cherche les mises à jour toutes les 3 heures et met à jour chaque paquet
+Par défaut, il cherche les mises à jour toutes les 4 heures et met à jour chaque paquet
 qui n'est pas utilisé. Les deux se règlent ou se désactivent au même endroit.
 
 ## Ce que fait Brasseur
@@ -75,8 +75,8 @@ qui n'est pas utilisé. Les deux se règlent ou se désactivent au même endroit
 Brasseur se contente de piloter la commande `brew` que vous avez déjà (`/opt/homebrew` ou
 `/usr/local`). Il n'a pas de base de paquets à lui.
 
-**La vérification.** À l'intervalle choisi (de toutes les heures à une fois par jour,
-toutes les 3 heures par défaut), Brasseur lance `brew update`, puis lit l'état de vos
+**La vérification.** À l'intervalle choisi (4 heures, 1 jour ou 7 jours ; 4 heures par
+défaut), Brasseur lance `brew update`, puis lit l'état de vos
 paquets avec `brew info --json=v2 --installed`, `brew outdated --json=v2 --greedy` et
 `brew services list --json`. Sans réseau, les vérifications sont en pause. Elles
 reprennent au retour du réseau ou à la sortie de veille, et une vérification qui échoue

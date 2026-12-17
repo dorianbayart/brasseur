@@ -43,7 +43,7 @@ final class AppModel: ObservableObject {
 
     // MARK: Réglages (persistés)
 
-    @Published var checkIntervalHours: Double { didSet { defaults.set(checkIntervalHours, forKey: Keys.interval) } }
+    @Published var checkInterval: CheckInterval { didSet { defaults.set(checkInterval.rawValue, forKey: Keys.interval) } }
     @Published var autoCheck: Bool { didSet { defaults.set(autoCheck, forKey: Keys.autoCheck) } }
     @Published var restartServices: Bool { didSet { defaults.set(restartServices, forKey: Keys.restartServices) } }
     @Published var autoUpgrade: Bool {
@@ -139,12 +139,12 @@ final class AppModel: ObservableObject {
         runner = BrewRunner()
         runner?.onSpotlightStall = { Task { @MainActor in AppModel.shared.spotlightStalled() } }
         defaults.register(defaults: [
-            Keys.interval: 3.0, Keys.autoCheck: true, Keys.restartServices: true,
+            Keys.interval: CheckInterval.fourHours.rawValue, Keys.autoCheck: true, Keys.restartServices: true,
             Keys.quitRelaunch: true, Keys.notify: false, Keys.autoUpgrade: true, Keys.dock: true, Keys.openAtLaunch: true,
             Keys.amberMug: true,
         ])
         learnedAdmin = Set(defaults.stringArray(forKey: Keys.learnedAdmin) ?? [])
-        checkIntervalHours = defaults.double(forKey: Keys.interval)
+        checkInterval = CheckInterval(savedHours: defaults.double(forKey: Keys.interval))
         autoCheck = defaults.bool(forKey: Keys.autoCheck)
         restartServices = defaults.bool(forKey: Keys.restartServices)
         autoUpgrade = defaults.bool(forKey: Keys.autoUpgrade)
@@ -298,12 +298,11 @@ final class AppModel: ObservableObject {
     /// Lance `brew update` quand c'est dû : intervalle normal, ou 15 min après un échec.
     func scheduleTick() {
         guard autoCheck, runner != nil, isOnline, !checkQueued else { return }
-        let interval = max(checkIntervalHours, 0.25) * 3600
         let due: Date
         if lastAttemptFailed, let lastAttempt {
-            due = lastAttempt.addingTimeInterval(min(interval, 15 * 60))
+            due = lastAttempt.addingTimeInterval(15 * 60)
         } else {
-            due = (lastCheck ?? .distantPast).addingTimeInterval(interval)
+            due = (lastCheck ?? .distantPast).addingTimeInterval(checkInterval.interval)
         }
         if Date() >= due { checkForUpdates(automatic: true) }
         maybeAutoUpgrade()

@@ -32,7 +32,7 @@ brew install dorianbayart/tap/brasseur
 ```
 
 Then open Brasseur and turn on **Launch at login** in its settings. By default, it checks
-for updates every 3 hours and upgrades every package that isn't in use. Both can be changed
+for updates every 4 hours and upgrades every package that isn't in use. Both can be changed
 or turned off there.
 
 ## What it does
@@ -72,8 +72,8 @@ or turned off there.
 Brasseur only drives the `brew` command you already have (`/opt/homebrew` or `/usr/local`).
 It has no package database of its own.
 
-**Checking.** At the interval you choose (every hour to once a day, every 3 hours by
-default), Brasseur runs `brew update`, then reads the state of your packages with
+**Checking.** At the interval you choose (every 4 hours, every day or every 7 days; 4 hours
+by default), Brasseur runs `brew update`, then reads the state of your packages with
 `brew info --json=v2 --installed`, `brew outdated --json=v2 --greedy` and
 `brew services list --json`. Checks pause while offline, run again when the network comes
 back or the Mac wakes up, and a failed check is retried after 15 minutes.

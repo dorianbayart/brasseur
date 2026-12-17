@@ -123,13 +123,10 @@ struct SettingsView: View {
         Form {
             Section(tr("Vérification")) {
                 Toggle(tr("Rechercher les mises à jour automatiquement"), isOn: $model.autoCheck)
-                Picker(tr("Fréquence"), selection: $model.checkIntervalHours) {
-                    Text(tr("Toutes les heures")).tag(1.0)
-                    Text(tr("Toutes les 3 heures")).tag(3.0)
-                    Text(tr("Toutes les 6 heures")).tag(6.0)
-                    Text(tr("Toutes les 12 heures")).tag(12.0)
-                    Text(tr("Une fois par jour")).tag(24.0)
+                Picker(tr("Fréquence"), selection: $model.checkInterval) {
+                    ForEach(CheckInterval.allCases) { Text($0.label).tag($0) }
                 }
+                .pickerStyle(.segmented)
                 .disabled(!model.autoCheck)
                 Toggle(tr("Notifier les mises à jour disponibles et installées"),
                        isOn: $model.notifyNewUpdates)

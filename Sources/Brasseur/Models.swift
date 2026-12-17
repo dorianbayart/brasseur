@@ -176,3 +176,27 @@ final class LogStore: ObservableObject {
         lines.removeAll()
     }
 }
+
+/// Réglage « Fréquence » de la recherche de mises à jour, en heures.
+enum CheckInterval: Int, CaseIterable, Identifiable {
+    case fourHours = 4, day = 24, week = 168
+
+    /// Les versions jusqu'à la 1.3 proposaient 1, 3, 6, 12 et 24 heures : on prend le choix le plus proche.
+    init(savedHours: Double) {
+        switch savedHours {
+        case ..<12: self = .fourHours
+        case ...24: self = .day
+        default: self = .week
+        }
+    }
+
+    var id: Self { self }
+    var label: String {
+        switch self {
+        case .fourHours: return tr("4 h")
+        case .day: return tr("1 jour")
+        case .week: return tr("7 jours")
+        }
+    }
+    var interval: TimeInterval { Double(rawValue) * 3600 }
+}

@@ -82,7 +82,7 @@ title = "Features"
 [[features.groups]]
 title = "Automatic updates"
 items = [
-  "**Regular checks:** `brew update` and `brew outdated`, from every hour to once a day.",
+  "**Regular checks:** `brew update` and `brew outdated`, every 4 hours, every day or every 7 days, as you prefer.",
   "**Automatic upgrades** of formulae and casks, with no terminal.",
   "**Every app included:** apps that update themselves (Chrome, Slack, VS Code…) are upgraded too (`--greedy`).",
   "**Apps installed without Homebrew:** Brasseur finds the ones Homebrew knows, and has it adopt them in one click.",

@@ -22,7 +22,7 @@ brew upgrade
 
 ## Le plus simple : Brasseur
 
-Brasseur est une app gratuite, dans la barre des menus, qui le fait pour vous. Il cherche les nouvelles versions en arrière-plan, de toutes les heures à une fois par jour, et met à jour chaque paquet dès qu'il peut le faire sans risque.
+Brasseur est une app gratuite, dans la barre des menus, qui le fait pour vous. Il cherche les nouvelles versions en arrière-plan, toutes les 4 heures, tous les jours ou tous les 7 jours, au choix, et met à jour chaque paquet dès qu'il peut le faire sans risque.
 
 ```sh
 brew install dorianbayart/tap/brasseur
