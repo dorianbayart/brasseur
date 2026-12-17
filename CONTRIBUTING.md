@@ -37,6 +37,7 @@ administrator password, and apps that could be handed over to Homebrew.
 | `Sources/Brasseur/Handover.swift` | Finds the apps installed without Homebrew that it could manage |
 | `Sources/Brasseur/ReleaseDelay.swift` | How long an app waits before its upgrade (no network, no clock) |
 | `Sources/Brasseur/ReleaseDates.swift` | Reads when a cask's versions came out, on GitHub or in its tap |
+| `Sources/Brasseur/AppList.swift` | Reads an app list (a Brewfile, never executed) and compares it with this Mac |
 | `Sources/Brasseur/ProcessScanner.swift` | Finds the packages in use from running processes |
 | `Sources/Brasseur/MainView.swift` and the other views | The window, search, package details, log and settings |
 | `Sources/Brasseur/StatusItem.swift` | The menu bar icon and its menu |

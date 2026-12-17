@@ -461,6 +461,58 @@ private let englishStrings: [String: String] = [
         "%@ didn't quit, maybe because it's waiting for an answer in one of its windows.",
     "%@ n'a pas pu être remis à sa place : %@": "%@ couldn't be put back in place: %@",
 
+    // Liste d'apps : exporter, importer
+    "Exporter la liste d'apps…": "Export App List…",
+    "Importer une liste d'apps…": "Import App List…",
+    "Exporter ou importer la liste d'apps": "Export or import the app list",
+    "Exporter la liste d'apps": "Export App List",
+    "Importer une liste d'apps": "Import App List",
+    "Exporter": "Export",
+    "Ouvrir": "Open",
+    "Ouvrez ce fichier avec Brasseur sur un autre Mac pour y installer les mêmes apps.":
+        "Open this file with Brasseur on another Mac to install the same apps there.",
+    "%d app installée sans Homebrew n'y sera pas. Pour l'ajouter, confiez-la d'abord à Homebrew.":
+        "%d app installed without Homebrew won't be included. To add it, adopt it first.",
+    "%d apps installées sans Homebrew n'y seront pas. Pour les ajouter, confiez-les d'abord à Homebrew.":
+        "%d apps installed without Homebrew won't be included. To add them, adopt them first.",
+    "Choisissez une liste exportée par Brasseur, ou un Brewfile.": "Choose a list exported by Brasseur, or a Brewfile.",
+    "Ce fichier ne contient aucune app ni formule à installer.": "This file has no app or formula to install.",
+    "Ce fichier n'a pas pu être lu : ce n'est peut-être pas une liste d'apps.": "This file couldn't be read: it may not be an app list.",
+    "Homebrew n'a pas répondu. Fermez cette fenêtre, puis réessayez.": "Homebrew didn't answer. Close this window, then try again.",
+    "Import impossible": "Can't Import",
+    "Comparaison avec ce Mac…": "Comparing with this Mac…",
+    "Rien ne manque sur ce Mac": "Nothing is missing on this Mac",
+    "Ce Mac a déjà tout ce que contient la liste.": "This Mac already has everything on the list.",
+    "%d paquet de la liste manque sur ce Mac": "%d package on the list is missing from this Mac",
+    "%d paquets de la liste manquent sur ce Mac": "%d packages on the list are missing from this Mac",
+    "%d autre est déjà installé.": "%d other is already installed.",
+    "%d autres sont déjà installés.": "%d others are already installed.",
+    "Homebrew ne vérifie pas les dépôts tiers : cochez seulement ce que vous connaissez.":
+        "Homebrew doesn't review third-party taps: select only what you know.",
+    "%d ligne ignorée : Brasseur n'installe que les apps et les formules de Homebrew.":
+        "%d line ignored: Brasseur only installs Homebrew apps and formulae.",
+    "%d lignes ignorées : Brasseur n'installe que les apps et les formules de Homebrew.":
+        "%d lines ignored: Brasseur only installs Homebrew apps and formulae.",
+    "introuvable": "not found",
+    "Homebrew ne connaît pas ce nom : le paquet a été retiré, ou vient d'un dépôt tiers":
+        "Homebrew doesn't know this name: the package was removed, or comes from a third-party tap",
+    "désactivé": "disabled",
+    "Homebrew ne permet plus de l'installer": "Homebrew no longer lets you install it",
+    "à confier": "to adopt",
+    "Cette app est déjà sur ce Mac, installée sans Homebrew : confiez-la depuis la section « À confier »":
+        "This app is already on this Mac, installed without Homebrew: adopt it from the To Adopt section",
+    "dépôt tiers": "third-party tap",
+    "Vient de %@, que Homebrew ne vérifie pas": "Comes from %@, which Homebrew doesn't review",
+    "Son installation demande le mot de passe administrateur": "Installing it asks for the administrator password",
+    "Tout cocher": "Select All",
+    "Tout décocher": "Deselect All",
+    "Installer (%d)": "Install (%d)",
+    "Installation de %d paquets": "Installing %d packages",
+    "Installé depuis la liste : %@.": "Installed from the list: %@.",
+    "%d paquets n'ont pas pu être installés : %@. La raison est dans le journal.": "%d packages couldn't be installed: %@. The log says why.",
+    "Liste d'apps exportée : %@": "App list exported: %@",
+    "La liste d'apps n'a pas pu être exportée : %@": "The app list couldn't be exported: %@",
+
     // Confirmation avant de mettre à jour des paquets utilisés
     "Un des paquets à mettre à jour est utilisé en ce moment": "One of the packages to upgrade is in use",
     "%d paquets à mettre à jour sont utilisés en ce moment": "%d packages to upgrade are in use",

@@ -50,6 +50,8 @@ or turned off there.
   upgraded automatically. The password is asked when you click, then forgotten.
 - **Can wait before upgrading an app:** 24 hours or 3 days after a version comes out, to
   lower the risk of installing a compromised one. Off by default.
+- **Installs the same apps on another Mac:** export the list of your apps, import it on the
+  other Mac, and choose what Brasseur installs there.
 - **A full Homebrew GUI:** updates, installed packages, search, install, uninstall,
   `brew cleanup`, `brew autoremove`, `brew doctor`, and the live output of every command.
 - **Light and private:** low priority, one download at a time, no account, no analytics,
@@ -125,6 +127,14 @@ the app, `--adopt` would fail or leave it at its old version. A copy of the app 
 during the operation, and put back if Homebrew removed the app without installing the new
 one.
 
+**Exporting and importing the app list.** Both commands are in the **File** menu. The list
+is a Brewfile, made with `brew bundle dump`, and `brew bundle` can read it too. A Brewfile
+is a program: Brasseur doesn't run it, it only reads the names of the apps and formulae,
+then shows the ones that are missing. Nothing is installed until you agree. Packages from
+third-party taps, which Homebrew doesn't review, aren't selected for you. The ones you
+choose are installed one by one with `brew install`, and a failure doesn't stop the rest.
+App Store apps and VS Code extensions are ignored.
+
 **Staying in the background.** Background commands run at low priority through
 `taskpolicy`, with `HOMEBREW_DOWNLOAD_CONCURRENCY=1`. Everything that changes brew goes
 through a single queue. **Stop** (⌘.) interrupts the current operation and empties the
@@ -188,6 +198,7 @@ Short guides on the website, with the exact commands:
 - [`brew upgrade --greedy`: update Chrome, Slack and VS Code](https://brasseur.0xdba.dev/guides/brew-upgrade-greedy/)
 - [How to restart brew services after an upgrade](https://brasseur.0xdba.dev/guides/restart-brew-services-after-upgrade/)
 - [`brew install --adopt`: manage an installed app with Homebrew](https://brasseur.0xdba.dev/guides/brew-install-adopt/)
+- [Brewfile: reinstall your Homebrew apps on a new Mac](https://brasseur.0xdba.dev/guides/homebrew-new-mac-brewfile/)
 
 ## Reporting a bug
 

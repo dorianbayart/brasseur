@@ -23,6 +23,7 @@ struct BrasseurApp: App {
             CommandGroup(replacing: .appInfo) {
                 Button(tr("À propos de Brasseur")) { AppDelegate.showAbout() }
             }
+            CommandGroup(replacing: .importExport) { AppListCommands() }
             WindowCommands()
             HelpCommands()
             CommandMenu("Brew") {

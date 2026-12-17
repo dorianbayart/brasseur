@@ -453,7 +453,14 @@ struct InstalledView: View {
     }
 
     private func count(_ n: Int) -> some View {
-        Text(trn(n, "%d paquet", "%d paquets")).foregroundStyle(.secondary).fixedSize()
+        HStack(spacing: 8) {
+            Text(trn(n, "%d paquet", "%d paquets")).foregroundStyle(.secondary)
+            Menu { AppListCommands() } label: { Image(systemName: "ellipsis.circle") }
+                .menuStyle(.button).buttonStyle(.borderless).menuIndicator(.hidden)
+                .help(tr("Exporter ou importer la liste d'apps"))
+                .accessibilityLabel(tr("Exporter ou importer la liste d'apps"))
+        }
+        .fixedSize()
     }
 
     private func matches(_ p: BrewPackage) -> Bool {

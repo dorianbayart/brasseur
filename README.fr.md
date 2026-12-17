@@ -54,6 +54,8 @@ qui n'est pas utilisé. Les deux se règlent ou se désactivent au même endroit
 - **Il peut attendre avant de mettre à jour une app :** 24 heures ou 3 jours après la
   sortie d'une version, pour réduire le risque d'en installer une infectée. Désactivé par
   défaut.
+- **Il installe les mêmes apps sur un autre Mac :** exportez la liste de vos apps, importez-la
+  sur l'autre Mac, et choisissez ce que Brasseur y installe.
 - **Une vraie interface pour Homebrew :** mises à jour, paquets installés, recherche,
   installation, désinstallation, `brew cleanup`, `brew autoremove`, `brew doctor`, et la
   sortie de chaque commande en direct.
@@ -136,6 +138,15 @@ en retard est remplacée avec `--force` : selon l'app, `--adopt` échouerait ou 
 laisserait à son ancienne version. Une copie de l'app est gardée pendant l'opération, et
 remise en place si Homebrew l'a retirée sans installer la nouvelle.
 
+**Exporter et importer la liste d'apps.** Les deux commandes sont dans le menu **Fichier**.
+La liste est un Brewfile, créé avec `brew bundle dump`, que `brew bundle` sait lire aussi.
+Un Brewfile est un programme : Brasseur ne l'exécute pas, il y lit seulement les noms des
+apps et des formules, puis affiche celles qui manquent. Rien n'est installé avant votre
+accord. Les paquets des taps tiers, que Homebrew ne vérifie pas, ne sont pas cochés
+d'avance. Ceux que vous choisissez sont installés un par un avec `brew install`, et un
+échec n'arrête pas les suivants. Les apps de l'App Store et les extensions VS Code sont
+ignorées.
+
 **Rester en arrière-plan.** Les commandes lancées en fond tournent en priorité basse
 avec `taskpolicy`, et avec `HOMEBREW_DOWNLOAD_CONCURRENCY=1`. Tout ce qui modifie brew
 passe par une seule file. **Arrêter** (⌘.) interrompt l'opération en cours et vide la
@@ -202,6 +213,7 @@ Des guides courts sur le site, avec les commandes exactes :
 - [`brew upgrade --greedy` : mettre à jour Chrome, Slack et VS Code](https://brasseur.0xdba.dev/fr/guides/brew-upgrade-greedy/)
 - [Redémarrer un service brew après une mise à jour](https://brasseur.0xdba.dev/fr/guides/redemarrer-les-services-brew/)
 - [`brew install --adopt` : gérer une app déjà installée avec Homebrew](https://brasseur.0xdba.dev/fr/guides/brew-install-adopt/)
+- [Brewfile : réinstaller ses apps sur un nouveau Mac](https://brasseur.0xdba.dev/fr/guides/installer-ses-apps-sur-un-nouveau-mac/)
 
 ## Signaler un bug
 

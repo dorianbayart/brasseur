@@ -98,6 +98,7 @@ items = [
   "**Les apps qui demandent le mot de passe administrateur** (installées par `.pkg`) ne sont jamais mises à jour toutes seules : le mot de passe est demandé au moment du clic.",
   "**Les paquets épinglés ou ignorés** (`brew pin`, ou d'un clic droit) sont exclus des mises à jour groupées.",
   "**Un délai avant de mettre à jour une app**, si vous le voulez : 24 h ou 3 jours après sa sortie, pour réduire le risque d'installer une version infectée.",
+  "**La liste de vos apps**, à exporter puis à importer sur un autre Mac pour y installer les mêmes.",
   "**Une vraie interface pour Homebrew :** mises à jour, paquets installés, recherche, installation, désinstallation, `brew doctor` et le journal en direct.",
   "**Quelques réglages clairs :** fréquence des vérifications, mise à jour automatique, apps ouvertes, services, lancement à l'ouverture de session.",
 ]
@@ -190,6 +191,13 @@ a = [
 ]
 
 [[faq.items]]
+q = "Comment installer les mêmes apps sur un autre Mac ?"
+guide = "new-mac"
+a = [
+  "Dans Brasseur, choisissez **Fichier › Exporter la liste d'apps…**, puis **Importer une liste d'apps…** sur l'autre Mac. Il affiche ce qui manque : cochez ce que vous voulez, et il l'installe. Les Brewfile créés avec `brew bundle dump` fonctionnent aussi.",
+]
+
+[[faq.items]]
 q = "Comment redémarrer un service brew après une mise à jour ?"
 guide = "restart-brew-services"
 a = [
@@ -268,7 +276,7 @@ related = "Autres guides"
 [guides_page]
 short = "Guides"
 title = "Guides Homebrew : mise à jour automatique, --greedy, services"
-description = "Des guides pour garder Homebrew et vos apps à jour sur Mac : mise à jour automatique, --greedy, apps déjà installées, services, remplacer MacUpdater."
+description = "Des guides pour garder Homebrew et vos apps à jour sur Mac : mise à jour automatique, --greedy, services, remplacer MacUpdater, nouveau Mac."
 h1 = "Guides Homebrew"
 lead = "Des réponses courtes pour garder Homebrew et vos apps à jour sur votre Mac, avec les commandes exactes."
 
@@ -360,7 +368,7 @@ text = [
 them_title = "Ce que BrewUI fait de mieux"
 them = [
   "Elle est faite par le projet Homebrew, et notarisée par Apple.",
-  "Elle démarre, arrête et redémarre les services à la main, affiche `brew doctor` et la configuration, et exporte un Brewfile.",
+  "Elle démarre, arrête et redémarre les services à la main, et affiche `brew doctor` et la configuration.",
   "Elle fonctionne sur les Mac Intel.",
 ]
 us_title = "Ce que Brasseur fait de mieux"

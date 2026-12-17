@@ -65,11 +65,11 @@ cells = [
 [[rows]]
 id = "gui"
 cells = [
-  { v = "yes", en = "Updates, installed, search, install, uninstall", fr = "Mises à jour, paquets installés, recherche, installation, désinstallation" },
+  { v = "yes", en = "Updates, installed, search, install, uninstall, app list export and import", fr = "Mises à jour, paquets installés, recherche, installation, désinstallation, export et import de la liste d'apps" },
   { v = "no", en = "Menu of updates and update history", fr = "Menu des mises à jour et historique" },
   { v = "partial", en = "Search and install for apps (casks) only", fr = "Recherche et installation pour les apps (casks) seulement" },
   { v = "no", en = "Command line", fr = "En ligne de commande" },
-  { v = "yes", en = "Plus services, doctor and Brewfile export", fr = "Plus les services, doctor et l'export Brewfile" },
+  { v = "yes", en = "Packages, services, doctor, Brewfile export", fr = "Paquets, services, doctor, export Brewfile" },
 ]
 
 [[rows]]

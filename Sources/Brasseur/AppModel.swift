@@ -1228,6 +1228,105 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: Liste d'apps (exporter, importer)
+
+    /// Écrit la liste des apps et des formules installées, au format de Homebrew (Brewfile).
+    func exportAppList(to url: URL) {
+        guard let runner else { return }
+        Task { @MainActor in
+            // --no-restart : la liste dit quoi installer, pas quels services démarrer.
+            let r = await runner.run(["bundle", "dump", "--file=-", "--tap", "--formula", "--cask", "--no-restart"], timeout: 120)
+            guard r.ok, !r.stdout.isEmpty else {
+                fail(tr("La liste d'apps n'a pas pu être exportée : %@", r.failureSummary))
+                return
+            }
+            do {
+                // ~/.Brewfile est souvent un lien vers un autre dossier : le fichier visé est mis à jour, le lien reste.
+                try r.stdout.write(to: url.resolvingSymlinksInPath(), options: .atomic)
+                appendLog(.success, tr("Liste d'apps exportée : %@", url.path))
+            } catch {
+                fail(tr("La liste d'apps n'a pas pu être exportée : %@", error.localizedDescription))
+            }
+        }
+    }
+
+    /// Ce qui manque sur ce Mac par rapport à une liste (lecture seule) ; nil si brew n'a pas répondu.
+    func compare(_ list: AppList) async -> AppListComparison? {
+        guard let runner else { return nil }
+        // Sur un nouveau Mac, la recherche des apps installées sans Homebrew n'est peut-être pas finie.
+        await handoverScan?.value
+        let byHand = Set(handoverFound.flatMap(\.casks).map(\.token))
+        return await list.compare(with: packages, runner: runner) { byHand.contains($0) }
+    }
+
+    /// Installe les paquets choisis dans une liste, l'un après l'autre : un échec n'arrête pas les suivants.
+    func install(_ items: [AppListItem]) {
+        Task { @MainActor in await self.requestInstall(items) }
+    }
+
+    private func requestInstall(_ items: [AppListItem]) async {
+        var items = items.filter { !isActiveOrQueued($0.id) }
+        var password: String?
+        let admins = items.filter(\.needsAdmin)
+        if !admins.isEmpty {
+            switch await AdminPasswordPrompt.ask(operations: [Self.installLabel(admins.map(\.title).joined(separator: ", "))],
+                                                 allowSkip: admins.count < items.count) {
+            case .password(let secret): password = secret
+            case .skip: items.removeAll(where: \.needsAdmin)
+            case .cancel: return
+            }
+        }
+        guard !items.isEmpty else { return }
+        queuedIDs.formUnion(items.map(\.id))
+        enqueue(items.count == 1 ? Self.installLabel(items[0].title)
+                                 : tr("Installation de %d paquets", items.count)) { [items] in
+            await self.performInstall(items, password: password)
+        }
+    }
+
+    private func performInstall(_ items: [AppListItem], password: String?) async {
+        defer { queuedIDs.subtract(items.map(\.id)) }
+        guard let runner else { return }
+        guard isOnline else { fail(tr("Pas de connexion réseau : installation impossible.")); return }
+        // Une longue liste ne doit pas être coupée par la mise en veille automatique.
+        let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Installing an app list")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
+        let gen = generation
+        var done: [String] = []
+        var failed: [(title: String, reason: String)] = []
+        for (index, item) in items.enumerated() where gen == generation {
+            queuedIDs.remove(item.id)
+            activeIDs.insert(item.id)
+            defer { activeIDs.remove(item.id) }
+            let label = Self.installLabel(item.title)
+            if items.count > 1 { currentTask = label + " (" + tr("%d sur %d", index + 1, items.count) + ")" }
+            // Dépôt tiers à une adresse particulière : sans elle, brew irait chercher un autre dépôt, sur GitHub.
+            if let tap = item.entry.tap, let url = item.entry.tapURL {
+                let r = await runner.run(["tap", tap, url], cancellable: true, onLine: logSink)
+                guard r.ok else {
+                    if !r.cancelled { failed.append((item.title, r.failureSummary)) }
+                    continue
+                }
+            }
+            // Le mot de passe saisi ne sert qu'aux paquets annoncés dans la demande. Les autres le redemandent.
+            let policy: BrewRunner.PasswordPolicy = item.needsAdmin ? password.map { .provided($0) } ?? .prompt(operation: label)
+                                                                    : .prompt(operation: label)
+            let r = await runner.runRetryingBusyImage(["install", item.entry.kind.flag, "--yes", item.entry.fullName],
+                                                      cancellable: true, password: policy, onLine: logSink)
+            if r.ok { done.append(item.title) } else if !r.cancelled { failed.append((item.title, r.failureSummary)) }
+        }
+        await reload()
+        if !done.isEmpty {
+            appendLog(.success, tr("Installé depuis la liste : %@.", done.joined(separator: ", ")))
+        }
+        if failed.count == 1 {
+            fail(tr("L'installation de %@ a échoué : %@", failed[0].title, failed[0].reason))
+        } else if !failed.isEmpty {
+            fail(tr("%d paquets n'ont pas pu être installés : %@. La raison est dans le journal.",
+                    failed.count, failed.map(\.title).joined(separator: ", ")))
+        }
+    }
+
     func uninstall(_ p: BrewPackage, zap: Bool = false) {
         Task { @MainActor in
             var policy = BrewRunner.PasswordPolicy.prompt(operation: tr("Désinstallation de %@", p.title))

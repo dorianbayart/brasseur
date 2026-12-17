@@ -116,6 +116,7 @@ final class WindowState: ObservableObject {
 struct MainView: View {
     @ObservedObject private var model = AppModel.shared
     @ObservedObject private var ui = WindowState.shared
+    @ObservedObject private var transfer = AppListTransfer.shared
     private var section: Binding<SidebarItem?> {
         Binding(get: { ui.section }, set: { ui.section = $0 ?? .updates })
     }
@@ -184,6 +185,7 @@ struct MainView: View {
                 .disabled(!ui.section.hasInspector)
             }
         }
+        .sheet(item: $transfer.current) { AppListImportView(url: $0.url) }
     }
 
     private static func openAppManagement() {

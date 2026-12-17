@@ -6,6 +6,7 @@ enum SelfTest {
         if CommandLine.arguments.contains("--delay-test") { exit(ReleaseDelayTest.run() ? 0 : 1) }
         guard let runner = BrewRunner() else { print("brew introuvable"); exit(1) }
         if CommandLine.arguments.contains("--askpass-test") { askpassTest(); exit(0) }
+        if CommandLine.arguments.contains("--applist-test") { exit(appListTest(runner) ? 0 : 1) }
         let done = DispatchSemaphore(value: 0)
         Task.detached {
             async let info = runner.run(["info", "--json=v2", "--installed"], timeout: 180)
