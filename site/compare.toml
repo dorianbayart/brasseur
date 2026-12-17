@@ -53,6 +53,16 @@ cells = [
 ]
 
 [[rows]]
+id = "delay"
+cells = [
+  { v = "yes", en = "24 hours or 3 days after its release", fr = "24 h ou 3 jours après sa sortie" },
+  { v = "yes", en = "3 to 14 days after TopOff finds it", fr = "3 à 14 jours après que TopOff l'a trouvée" },
+  { v = "yes", en = "2 to 30 days after AutoBrew finds it", fr = "2 à 30 jours après qu'AutoBrew l'a trouvée" },
+  "no",
+  "no",
+]
+
+[[rows]]
 id = "gui"
 cells = [
   { v = "yes", en = "Updates, installed, search, install, uninstall", fr = "Mises à jour, paquets installés, recherche, installation, désinstallation" },

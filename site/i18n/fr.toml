@@ -152,6 +152,7 @@ auto = "Met à jour tout seul"
 in_use = "Ne touche pas aux apps et aux outils utilisés"
 services = "Redémarre les services mis à jour"
 greedy = "Inclut les apps qui se mettent à jour elles-mêmes (`--greedy`)"
+delay = "Peut attendre avant d'installer une nouvelle version"
 gui = "Interface complète"
 macos = "macOS minimum"
 price = "Prix et licence"
@@ -279,7 +280,7 @@ h1 = "Brasseur, TopOff, AutoBrew, homebrew-autoupdate et BrewUI : le comparatif"
 lead = "Cinq outils gratuits pour garder Homebrew à jour sur Mac. Voici ce que fait chacun, et ce qu'il fait de mieux."
 summary = "Quel outil choisir pour garder Homebrew à jour : mise à jour automatique, apps utilisées, services, interface."
 published = 2026-12-11
-updated = 2026-12-11
+updated = 2026-12-17
 choose_title = "Lequel choisir ?"
 choose = [
   "**Vous voulez oublier les mises à jour, sans casser ce qui tourne :** Brasseur.",
@@ -306,6 +307,7 @@ us_title = "Ce que Brasseur fait de mieux"
 us = [
   "Il installe les mises à jour tout seul, il ne se contente pas de les trouver.",
   "Il attend que les apps et les outils ne soient plus utilisés, et redémarre les services mis à jour.",
+  "Son délai avant de mettre à jour une app part de la vraie sortie de la version. Celui de TopOff part du moment où il la trouve, et repart de zéro à chaque nouvelle version : une app qui en sort une par jour attendrait toujours. Brasseur la met à jour après 7 jours.",
   "Une interface complète : paquets installés, recherche, installation, désinstallation.",
 ]
 
@@ -318,13 +320,14 @@ text = [
 them_title = "Ce qu'AutoBrew fait de mieux"
 them = [
   "Il garde un historique des mises à jour, et peut restaurer les données d'une app à partir d'une copie faite avant la mise à jour.",
-  "Il peut attendre quelques jours avant d'installer une nouvelle version, ou demander avant une version majeure.",
+  "Il a des règles plus fines : un délai différent pour les petites et les grandes mises à jour, ou une demande avant une version majeure.",
   "Il fonctionne dès macOS 14 Sonoma, et sur les Mac Intel.",
 ]
 us_title = "Ce que Brasseur fait de mieux"
 us = [
   "Les apps qui se mettent à jour elles-mêmes (`--greedy`) font partie des mises à jour automatiques.",
   "Il attend que les apps et les outils ne soient plus utilisés, et redémarre les services mis à jour.",
+  "Son délai avant de mettre à jour une app part de la vraie sortie de la version. Celui d'AutoBrew part du moment où il la trouve : une version sortie pendant que le Mac était éteint attend plus longtemps que nécessaire.",
   "On peut aussi chercher, installer et désinstaller des formules, pas seulement des apps.",
 ]
 

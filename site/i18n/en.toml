@@ -152,6 +152,7 @@ auto = "Updates on its own"
 in_use = "Leaves apps and tools in use alone"
 services = "Restarts upgraded services"
 greedy = "Includes apps that update themselves (`--greedy`)"
+delay = "Can wait before installing a new version"
 gui = "Full interface"
 macos = "Minimum macOS"
 price = "Price and license"
@@ -279,7 +280,7 @@ h1 = "Brasseur vs TopOff, AutoBrew, homebrew-autoupdate and BrewUI"
 lead = "Five free tools that help keep Homebrew up to date on a Mac. Here's what each one does, and what it does better."
 summary = "Which tool to pick to keep Homebrew up to date: automatic updates, apps in use, services, interface."
 published = 2026-12-11
-updated = 2026-12-11
+updated = 2026-12-17
 choose_title = "Which one should you pick?"
 choose = [
   "**You want to forget about updates, without breaking what's running:** Brasseur.",
@@ -306,6 +307,7 @@ us_title = "Where Brasseur is ahead"
 us = [
   "It upgrades on its own, it doesn't just check.",
   "It waits for apps and tools in use, and restarts upgraded services.",
+  "Its delay before upgrading an app counts from the version's actual release. TopOff's starts when it finds the version, and starts over with every new one: an app that releases daily would wait forever. Brasseur upgrades it after 7 days.",
   "A full interface: installed packages, search, install, uninstall.",
 ]
 
@@ -318,13 +320,14 @@ text = [
 them_title = "Where AutoBrew is ahead"
 them = [
   "Keeps an update history, and can restore an app's data from a snapshot taken before the upgrade.",
-  "Can wait a few days before installing a new version, or ask before a major one.",
+  "Has finer rules: a different wait for small and large updates, or a request before a major version.",
   "Runs from macOS 14 Sonoma, and on Intel Macs.",
 ]
 us_title = "Where Brasseur is ahead"
 us = [
   "Apps that update themselves (`--greedy`) are part of automatic upgrades.",
   "It waits for apps and tools in use, and restarts upgraded services.",
+  "Its delay before upgrading an app counts from the version's actual release. AutoBrew's starts when it finds the version: one released while your Mac was off waits longer than it needs to.",
   "Search, install and uninstall formulae too, not only apps.",
 ]
 
