@@ -23,6 +23,10 @@ struct BrasseurApp: App {
             CommandGroup(replacing: .appInfo) {
                 Button(tr("À propos de Brasseur")) { AppDelegate.showAbout() }
             }
+            CommandGroup(replacing: .appSettings) {
+                Button(tr("Réglages…")) { AppDelegate.showSettings() }
+                    .keyboardShortcut(",")
+            }
             CommandGroup(replacing: .importExport) { AppListCommands() }
             WindowCommands()
             HelpCommands()
@@ -46,11 +50,6 @@ struct BrasseurApp: App {
                     .keyboardShortcut(".")
                     .disabled(!model.isBusy)
             }
-        }
-
-        Settings {
-            SettingsView()
-                .environmentObject(model)
         }
     }
 }
@@ -123,12 +122,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ])
     }
 
-    /// Ouvre les réglages par leur entrée du menu de l'app (⌘,), comme le ferait SettingsLink.
+    /// Les réglages sont une section de la fenêtre principale.
     @MainActor static func showSettings() {
-        NSApp.activate()
-        guard let appMenu = NSApp.mainMenu?.items.first?.submenu,
-              let index = appMenu.items.firstIndex(where: { $0.keyEquivalent == "," }) else { return }
-        appMenu.performActionForItem(at: index)
+        WindowState.shared.section = .settings
+        showMainWindow()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -216,7 +213,7 @@ struct HelpCommands: Commands {
     }
 
     /// Page du site dans la langue de l'app.
-    static func siteURL(en: String, fr: String) -> URL? {
+    private static func siteURL(en: String, fr: String) -> URL? {
         URL(string: site + (L10n.isFrench ? fr : en))
     }
 

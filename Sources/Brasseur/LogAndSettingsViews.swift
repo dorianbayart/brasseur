@@ -106,105 +106,151 @@ struct LogRow: View {
     }
 }
 
+enum SettingsTab: CaseIterable {
+    case updates, application, ignored
+}
+
+/// Section « Réglages » de la fenêtre principale. En onglets : une seule colonne demanderait de défiler
+/// sur plus de deux hauteurs de fenêtre à la taille minimale.
 struct SettingsView: View {
     @ObservedObject private var model = AppModel.shared
     @ObservedObject private var icons = IconStore.shared
+    @ObservedObject private var ui = WindowState.shared
 
-    private func ignoredRow(_ name: String, remove: @escaping () -> Void) -> some View {
-        HStack {
-            Text(name)
-            Spacer()
-            Button(tr("Retirer"), action: remove).controlSize(.small)
-                .accessibilityLabel(tr("Retirer %@", name))
+    /// Au-delà, l'interrupteur s'éloigne trop de son libellé.
+    private static let maxWidth: CGFloat = 720
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker(tr("Réglages"), selection: $ui.settingsTab) {
+                ForEach(SettingsTab.allCases, id: \.self) { Text(title($0)).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .padding(.top, 12)
+            Form {
+                switch ui.settingsTab {
+                case .updates: updates
+                case .application: application
+                case .ignored: ignored
+                }
+            }
+            .formStyle(.grouped)
+            .frame(maxWidth: Self.maxWidth)
+            // Chaque onglet s'ouvre en haut, même si le précédent avait défilé.
+            .id(ui.settingsTab)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func title(_ tab: SettingsTab) -> String {
+        switch tab {
+        case .updates: return tr("Mises à jour")
+        case .application: return tr("Application")
+        case .ignored:
+            let count = model.ignored.count + model.handoverIgnored.count
+            return count == 0 ? tr("Ignorés") : tr("Ignorés (%d)", count)
         }
     }
 
-    var body: some View {
-        Form {
-            Section(tr("Vérification")) {
-                Toggle(tr("Rechercher les mises à jour automatiquement"), isOn: $model.autoCheck)
-                Picker(tr("Fréquence"), selection: $model.checkInterval) {
-                    ForEach(CheckInterval.allCases) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .disabled(!model.autoCheck)
-                Toggle(tr("Notifier les mises à jour disponibles et installées"),
-                       isOn: $model.notifyNewUpdates)
+    // MARK: Onglets
+
+    @ViewBuilder private var updates: some View {
+        Section(tr("Vérification")) {
+            Toggle(tr("Rechercher les mises à jour automatiquement"), isOn: $model.autoCheck)
+            Picker(tr("Fréquence"), selection: $model.checkInterval) {
+                ForEach(CheckInterval.allCases) { Text($0.label).tag($0) }
             }
-            Section(tr("Mise à jour")) {
-                // L'explication sous le libellé, dans la même ligne que son interrupteur
-                // (et non dans une ligne à part, séparée par un filet).
-                Toggle(isOn: $model.autoUpgrade) {
-                    Text(tr("Mettre à jour automatiquement les paquets non utilisés"))
-                    Text(tr("Sauf les paquets ignorés, épinglés ou qui demandent le mot de passe administrateur."))
-                }
-                Picker(selection: $model.releaseDelay) {
-                    ForEach(ReleaseDelay.allCases) { Text($0.label).tag($0) }
-                } label: {
-                    Text(tr("Attendre avant de mettre à jour une app"))
-                    Text(model.releaseDelay == .none
-                         ? tr("Vous recevez les corrections de sécurité au plus tôt, mais aussi une version infectée si personne ne l'a encore repérée.")
-                         : tr("Ce délai laisse le temps de repérer et de retirer une version infectée. En contrepartie, les corrections de sécurité urgentes arrivent plus tard. Pour ne pas attendre, cliquez sur « Mettre à jour maintenant »."))
-                }
-                .pickerStyle(.segmented)
-                Toggle(isOn: $model.quitAndRelaunch) {
-                    Text(tr("Fermer puis relancer les apps ouvertes"))
-                    Text(tr("Brasseur vous demande toujours avant de fermer une app. Option désactivée : les apps ouvertes ne sont pas mises à jour."))
-                }
-                Toggle(isOn: $model.restartServices) {
-                    Text(tr("Redémarrer un service après sa mise à jour"))
-                    Text(tr("Sans redémarrage, un service continue de tourner avec l'ancienne version."))
-                }
+            .pickerStyle(.segmented)
+            .disabled(!model.autoCheck)
+            Toggle(tr("Notifier les mises à jour disponibles et installées"),
+                   isOn: $model.notifyNewUpdates)
+        }
+        Section(tr("Installation")) {
+            // L'explication sous le libellé, dans la même ligne que son interrupteur
+            // (et non dans une ligne à part, séparée par un filet).
+            Toggle(isOn: $model.autoUpgrade) {
+                Text(tr("Mettre à jour automatiquement les paquets non utilisés"))
+                Text(tr("Sauf les paquets ignorés, épinglés ou qui demandent le mot de passe administrateur."))
             }
-            Section(tr("Application")) {
-                Toggle(tr("Afficher l'icône dans le Dock"), isOn: $model.showInDock)
-                Picker(tr("Chope de la barre des menus"), selection: $model.amberMug) {
-                    Text(tr("Ambrée")).tag(true)
-                    Text(tr("Monochrome")).tag(false)
-                }
-                .pickerStyle(.segmented)
-                Toggle(tr("Ouvrir la fenêtre au lancement"), isOn: $model.openWindowAtLaunch)
-                Toggle(tr("Lancer à l'ouverture de session"), isOn: Binding(
-                    get: { model.launchAtLogin }, set: { model.launchAtLogin = $0 }))
-                Toggle(isOn: $icons.downloadSiteIcons) {
-                    Text(tr("Télécharger les icônes depuis le site des projets"))
-                    Text(tr("Vie privée : chaque site reçoit une demande de votre Mac. Option désactivée : une icône générique."))
-                }
+            Picker(selection: $model.releaseDelay) {
+                ForEach(ReleaseDelay.allCases) { Text($0.label).tag($0) }
+            } label: {
+                Text(tr("Attendre avant de mettre à jour une app"))
+                Text(model.releaseDelay == .none
+                     ? tr("Vous recevez les corrections de sécurité au plus tôt, mais aussi une version infectée si personne ne l'a encore repérée.")
+                     : tr("Une version infectée a le temps d'être repérée et retirée. Les corrections de sécurité arrivent plus tard, sauf si vous cliquez sur « Mettre à jour maintenant »."))
             }
-            Section(tr("Paquets ignorés")) {
-                if model.ignored.isEmpty {
-                    Text(tr("Aucun. Pour ignorer les mises à jour d'un paquet : clic droit sur sa ligne, puis « Ignorer les mises à jour »."))
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(model.ignored.sorted(), id: \.self) { id in
-                        // Le nom affiché ailleurs (« Docker Desktop »), ou l'identifiant si le paquet n'est plus installé.
-                        ignoredRow(model.packages.first { $0.id == id }?.title
-                                   ?? id.split(separator: ":", maxSplits: 1).last.map(String.init) ?? id) { model.clearIgnored(id) }
-                    }
-                }
+            .pickerStyle(.segmented)
+            Toggle(isOn: $model.quitAndRelaunch) {
+                Text(tr("Fermer puis relancer les apps ouvertes"))
+                Text(tr("Toujours avec votre accord. Sans cette option, les apps ouvertes ne sont pas mises à jour."))
             }
-            // Affichée seulement quand elle sert : sinon rien ne dit de quelles apps il s'agit.
-            if !model.handoverIgnored.isEmpty {
-                Section(tr("Apps à ne plus proposer de confier à Homebrew")) {
-                    ForEach(model.handoverIgnored.sorted { $0.value.localizedStandardCompare($1.value) == .orderedAscending }, id: \.key) { id, name in
-                        ignoredRow(name) { model.clearHandoverIgnored(id) }
-                    }
-                }
+            Toggle(isOn: $model.restartServices) {
+                Text(tr("Redémarrer un service après sa mise à jour"))
+                Text(tr("Sans redémarrage, un service continue de tourner avec l'ancienne version."))
             }
-            Section(tr("À propos")) {
-                LabeledContent(tr("Version"), value: AppDelegate.version)
-                if let runner = model.runner {
-                    LabeledContent("Homebrew", value: runner.brewPath)
-                }
-                if let url = HelpCommands.siteURL(en: "/", fr: "/fr/") {
-                    Link(tr("Site de Brasseur"), destination: url)
+        }
+    }
+
+    @ViewBuilder private var application: some View {
+        Section(tr("Démarrage")) {
+            Toggle(tr("Lancer à l'ouverture de session"), isOn: Binding(
+                get: { model.launchAtLogin }, set: { model.launchAtLogin = $0 }))
+            Toggle(tr("Ouvrir la fenêtre au lancement"), isOn: $model.openWindowAtLaunch)
+        }
+        Section(tr("Apparence")) {
+            Toggle(tr("Afficher l'icône dans le Dock"), isOn: $model.showInDock)
+            Picker(tr("Chope de la barre des menus"), selection: $model.amberMug) {
+                Text(tr("Ambrée")).tag(true)
+                Text(tr("Monochrome")).tag(false)
+            }
+            .pickerStyle(.segmented)
+            Toggle(isOn: $icons.downloadSiteIcons) {
+                Text(tr("Télécharger les icônes depuis le site des projets"))
+                Text(tr("Vie privée : chaque site reçoit une demande de votre Mac. Sans cette option, une icône générique s'affiche."))
+            }
+        }
+        Section(tr("À propos")) {
+            LabeledContent(tr("Version"), value: AppDelegate.version)
+            if let runner = model.runner {
+                LabeledContent("Homebrew", value: runner.brewPath)
+            }
+        }
+    }
+
+    @ViewBuilder private var ignored: some View {
+        Section(tr("Paquets ignorés")) {
+            if model.ignored.isEmpty {
+                Text(tr("Aucun. Pour ignorer les mises à jour d'un paquet : clic droit sur sa ligne, puis « Ignorer les mises à jour »."))
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(model.ignored.sorted(), id: \.self) { id in
+                    // Le nom affiché ailleurs (« Docker Desktop »), ou l'identifiant si le paquet n'est plus installé.
+                    ignoredRow(model.packages.first { $0.id == id }?.title
+                               ?? id.split(separator: ":", maxSplits: 1).last.map(String.init) ?? id,
+                               action: tr("Ne plus ignorer"), label: "Ne plus ignorer %@") { model.clearIgnored(id) }
                 }
             }
         }
-        .formStyle(.grouped)
-        // Assez large pour que les explications tiennent en peu de lignes, assez haut pour montrer
-        // Vérification, Mise à jour et Application sans défiler (720 tient sur un écran de 800 points) ;
-        // les paquets ignorés et Homebrew, consultés rarement, sont en dessous.
-        .frame(width: 560, height: 720)
+        // Affichée seulement quand elle sert : sinon rien ne dit de quelles apps il s'agit.
+        if !model.handoverIgnored.isEmpty {
+            Section(tr("Apps à ne pas confier à Homebrew")) {
+                ForEach(model.handoverIgnored.sorted { $0.value.localizedStandardCompare($1.value) == .orderedAscending }, id: \.key) { id, name in
+                    ignoredRow(name, action: tr("Proposer à nouveau"), label: "Proposer à nouveau %@") { model.clearHandoverIgnored(id) }
+                }
+            }
+        }
+    }
+
+    /// `label` : le même bouton pour VoiceOver, avec le nom de l'app.
+    private func ignoredRow(_ name: String, action: String, label: String, perform: @escaping () -> Void) -> some View {
+        HStack {
+            Text(name)
+            Spacer()
+            Button(action, action: perform).controlSize(.small)
+                .accessibilityLabel(tr(label, name))
+        }
     }
 }

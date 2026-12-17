@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum SidebarItem: String, Hashable, CaseIterable {
-    case updates, installed, handover, search, log
+    case updates, installed, handover, search, log, settings
 
     var title: String {
         switch self {
@@ -10,6 +10,7 @@ enum SidebarItem: String, Hashable, CaseIterable {
         case .handover: return tr("À confier")
         case .search: return tr("Rechercher")
         case .log: return tr("Journal")
+        case .settings: return tr("Réglages")
         }
     }
 
@@ -20,16 +21,17 @@ enum SidebarItem: String, Hashable, CaseIterable {
         case .handover: return "tray.and.arrow.down"
         case .search: return "magnifyingglass"
         case .log: return "text.alignleft"
+        case .settings: return "gearshape"
         }
     }
 
     /// ⌘1 à ⌘4, dans l'ordre de la barre latérale. « À confier » n'en a pas : la section ne fait que passer,
-    /// et les autres gardent toujours le même.
+    /// et les autres gardent toujours le même. Les réglages ont ⌘, dans le menu de l'app.
     var shortcut: KeyboardShortcut? {
         switch self {
         case .updates: return KeyboardShortcut("1")
         case .installed: return KeyboardShortcut("2")
-        case .handover: return nil
+        case .handover, .settings: return nil
         case .search: return KeyboardShortcut("3")
         case .log: return KeyboardShortcut("4")
         }
@@ -37,11 +39,18 @@ enum SidebarItem: String, Hashable, CaseIterable {
 
     /// Sections qui ont un champ de recherche (⌘F) et un inspecteur.
     var isSearchable: Bool { self == .installed || self == .search }
-    var hasInspector: Bool { self != .log && self != .handover }
+    var hasInspector: Bool { self == .updates || isSearchable }
 
-    /// Sections affichées. « À confier » n'apparaît que s'il y a des apps à proposer, et reste tant qu'on la regarde.
+    /// Sections affichées, sans les réglages, placés à part sous les autres.
+    /// « À confier » n'apparaît que s'il y a des apps à proposer, et reste tant qu'on la regarde.
     @MainActor static var visible: [SidebarItem] {
-        allCases.filter { $0 != .handover || WindowState.shared.section == .handover || WindowState.shared.hasHandover }
+        allCases.filter {
+            switch $0 {
+            case .settings: return false
+            case .handover: return WindowState.shared.section == .handover || WindowState.shared.hasHandover
+            default: return true
+            }
+        }
     }
 }
 
@@ -58,6 +67,8 @@ final class WindowState: ObservableObject {
             collapsed = false
         }
     }
+    /// Onglet des réglages, gardé tant que l'app tourne.
+    @Published var settingsTab = SettingsTab.updates
     /// Choix de l'utilisateur : afficher l'inspecteur quand une ligne est choisie.
     @Published var showInspector: Bool {
         didSet { defaults.set(showInspector, forKey: "showInspector") }
@@ -74,7 +85,8 @@ final class WindowState: ObservableObject {
 
     private init() {
         let last = SidebarItem(rawValue: defaults.string(forKey: "section") ?? "") ?? .updates
-        section = last == .handover ? .updates : last   // rien à confier, peut-être, cette fois-ci
+        // Rien à confier, peut-être, cette fois-ci ; et on ne relance pas l'app pour revoir ses réglages.
+        section = last == .handover || last == .settings ? .updates : last
         showInspector = defaults.object(forKey: "showInspector") as? Bool ?? true
     }
 
@@ -124,11 +136,8 @@ struct MainView: View {
     var body: some View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
             List(selection: section) {
-                ForEach(SidebarItem.visible, id: \.self) { item in
-                    Label(item.title, systemImage: item.systemImage)
-                        .badge(badge(item))
-                        .tag(item)
-                }
+                ForEach(SidebarItem.visible, id: \.self, content: row)
+                Section { row(.settings) }
             }
             // Dans cet ordre : posé après la largeur, le retrait du bouton la faisait oublier,
             // et la barre latérale s'ouvrait à 140 points (« Mises à jo… » coupé).
@@ -154,6 +163,7 @@ struct MainView: View {
                     case .handover: HandoverView()
                     case .search: SearchView()
                     case .log: LogView()
+                    case .settings: SettingsView()
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -171,10 +181,6 @@ struct MainView: View {
                 }
                 .help(tr("Cherche les nouvelles versions avec brew update (⌘R)"))
                 .disabled(!model.isOnline)
-                SettingsLink {
-                    Label(tr("Réglages"), systemImage: "gearshape")
-                }
-                .help(tr("Réglages de Brasseur (⌘,)"))
                 Button {
                     ui.toggleInspector()
                 } label: {
@@ -192,13 +198,19 @@ struct MainView: View {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles")!)
     }
 
+    private func row(_ item: SidebarItem) -> some View {
+        Label(item.title, systemImage: item.systemImage)
+            .badge(badge(item))
+            .tag(item)
+    }
+
     private func badge(_ item: SidebarItem) -> Int {
         switch item {
         case .updates: return model.pendingCount
         // Comme la liste par défaut : les apps et les formules installées à la main, sans les dépendances.
         case .installed: return model.packages.filter { !$0.isDependency }.count
         case .handover: return model.handoverApps.count
-        case .search, .log: return 0
+        case .search, .log, .settings: return 0
         }
     }
 }

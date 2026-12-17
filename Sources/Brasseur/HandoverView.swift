@@ -27,7 +27,7 @@ struct HandoverView: View {
             if apps.isEmpty {
                 EmptyState(title: nil, systemImage: model.handoverAllIgnored ? "eye.slash" : "checkmark.seal",
                            message: model.handoverAllIgnored
-                               ? tr("Vous ne voulez plus qu'on vous propose les apps restantes. Leur liste est en bas des Réglages.")
+                               ? tr("Vous ne voulez plus qu'on vous propose les apps restantes. Leur liste est dans les Réglages, onglet « Ignorés ».")
                                : tr("Homebrew gère déjà toutes les apps qu'il connaît sur ce Mac."))
             } else {
                 Table(apps, selection: $selection) {

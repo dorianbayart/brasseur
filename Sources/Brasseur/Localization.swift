@@ -181,7 +181,6 @@ private let englishStrings: [String: String] = [
     "À propos de Brasseur": "About Brasseur",
     "Homebrew en pilote automatique": "Homebrew on autopilot",
     "À propos": "About",
-    "Site de Brasseur": "Brasseur Website",
     "Questions fréquentes": "Frequently Asked Questions",
     "Mettre à jour Homebrew automatiquement": "Update Homebrew Automatically",
     "brew update ou brew upgrade": "brew update vs brew upgrade",
@@ -198,7 +197,6 @@ private let englishStrings: [String: String] = [
     "Journal": "Log",
     "Cherche les nouvelles versions avec brew update (⌘R)": "Looks for new versions with brew update (⌘R)",
     "Réglages": "Settings",
-    "Réglages de Brasseur (⌘,)": "Brasseur settings (⌘,)",
     "Afficher l'inspecteur": "Show Inspector",
     "Masquer l'inspecteur": "Hide Inspector",
     "Affiche ou masque les détails de la ligne choisie (⌃⌘I)": "Shows or hides details of the selected row (⌃⌘I)",
@@ -343,17 +341,20 @@ private let englishStrings: [String: String] = [
     "7 jours": "7 days",
     "Notifier les mises à jour disponibles et installées":
         "Notify about available and installed updates",
-    "Mise à jour": "Upgrades",
     "Mettre à jour automatiquement les paquets non utilisés": "Automatically upgrade packages not in use",
     "Sauf les paquets ignorés, épinglés ou qui demandent le mot de passe administrateur.":
         "Except ignored or pinned packages, and those that need the administrator password.",
     "Fermer puis relancer les apps ouvertes": "Quit and relaunch open apps",
-    "Brasseur vous demande toujours avant de fermer une app. Option désactivée : les apps ouvertes ne sont pas mises à jour.":
+    "Toujours avec votre accord. Sans cette option, les apps ouvertes ne sont pas mises à jour.":
         "Brasseur always asks before quitting an app. When off, open apps are not upgraded.",
     "Redémarrer un service après sa mise à jour": "Restart a service after upgrading it",
     "Sans redémarrage, un service continue de tourner avec l'ancienne version.":
         "Without a restart, a service keeps running the old version.",
     "Application": "Application",
+    "Démarrage": "Startup",
+    "Apparence": "Appearance",
+    "Ignorés": "Ignored",
+    "Ignorés (%d)": "Ignored (%d)",
     "Afficher l'icône dans le Dock": "Show icon in the Dock",
     "Chope de la barre des menus": "Menu bar mug",
     "Ambrée": "Amber",
@@ -363,10 +364,13 @@ private let englishStrings: [String: String] = [
     "Paquets ignorés": "Ignored packages",
     "Aucun. Pour ignorer les mises à jour d'un paquet : clic droit sur sa ligne, puis « Ignorer les mises à jour ».":
         "None. To ignore a package's updates: right-click its row, then “Ignore Updates”.",
-    "Retirer": "Remove",
+    "Ne plus ignorer": "Stop Ignoring",
+    "Ne plus ignorer %@": "Stop ignoring %@",
+    "Proposer à nouveau": "Suggest Again",
+    "Proposer à nouveau %@": "Suggest %@ again",
     "Télécharger les icônes depuis le site des projets": "Download icons from project websites",
-    "Vie privée : chaque site reçoit une demande de votre Mac. Option désactivée : une icône générique.":
-        "Privacy: each website receives a request from your Mac. When off: a generic icon.",
+    "Vie privée : chaque site reçoit une demande de votre Mac. Sans cette option, une icône générique s'affiche.":
+        "Privacy: each website receives a request from your Mac. When off, a generic icon is shown.",
 
     // Délai avant la mise à jour des apps
     "Attendre avant de mettre à jour une app": "Wait before upgrading an app",
@@ -375,8 +379,8 @@ private let englishStrings: [String: String] = [
     "3 jours": "3 days",
     "Vous recevez les corrections de sécurité au plus tôt, mais aussi une version infectée si personne ne l'a encore repérée.":
         "You get security fixes as early as possible, but also a compromised version if nobody has spotted it yet.",
-    "Ce délai laisse le temps de repérer et de retirer une version infectée. En contrepartie, les corrections de sécurité urgentes arrivent plus tard. Pour ne pas attendre, cliquez sur « Mettre à jour maintenant ».":
-        "This leaves time for a compromised version to be spotted and pulled. The downside: urgent security fixes arrive later. To skip the wait, click “Upgrade Now”.",
+    "Une version infectée a le temps d'être repérée et retirée. Les corrections de sécurité arrivent plus tard, sauf si vous cliquez sur « Mettre à jour maintenant ».":
+        "A compromised version has time to be spotted and pulled. Security fixes arrive later, unless you click “Upgrade Now”.",
     "Mettre à jour maintenant": "Upgrade Now",
     "Mettre à jour %@ maintenant": "Upgrade %@ Now",
     "Met à jour l'app sans attendre la fin du délai": "Upgrades the app without waiting for the delay to end",
@@ -411,8 +415,8 @@ private let englishStrings: [String: String] = [
     "Les mises à jour des apps « admin » attendront votre mot de passe.": "Updates for “admin” apps will wait for your password.",
     "Une fois confiée, ses mises à jour demanderont le mot de passe administrateur : Brasseur ne la mettra jamais à jour tout seul":
         "Once adopted, its updates will require the administrator password: Brasseur will never upgrade it on its own",
-    "Vous ne voulez plus qu'on vous propose les apps restantes. Leur liste est en bas des Réglages.":
-        "You chose not to be asked about the remaining apps. They're listed at the bottom of Settings.",
+    "Vous ne voulez plus qu'on vous propose les apps restantes. Leur liste est dans les Réglages, onglet « Ignorés ».":
+        "You chose not to be asked about the remaining apps. They're listed in Settings, under “Ignored”.",
     "À fermer d'abord": "Quit it first",
     "Fermez l'app pour pouvoir la confier, ou activez « Fermer puis relancer les apps ouvertes » dans les Réglages.":
         "Quit the app so it can be adopted, or turn on “Quit and relaunch open apps” in Settings.",
@@ -438,9 +442,8 @@ private let englishStrings: [String: String] = [
     "%@ ne peut pas être pris en charge tel quel : Homebrew le remplace par la même version.":
         "%@ can't be adopted as is: Homebrew is replacing it with the same version.",
     "L'app est ouverte en ce moment": "The app is open right now",
-    "Retirer %@": "Remove %@",
     "Ne plus proposer": "Don't Suggest Again",
-    "Apps à ne plus proposer de confier à Homebrew": "Apps not suggested for Homebrew",
+    "Apps à ne pas confier à Homebrew": "Apps not suggested for Homebrew",
     "Une des apps à confier est ouverte": "One of the apps to adopt is open",
     "%d apps à confier sont ouvertes": "%d apps to adopt are open",
     "Fermer, confier et relancer": "Quit, Adopt and Relaunch",
