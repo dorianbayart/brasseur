@@ -85,6 +85,7 @@ items = [
   "**Vérification régulière :** `brew update` et `brew outdated`, de toutes les heures à une fois par jour.",
   "**Mise à jour automatique** des formules et des casks, sans terminal.",
   "**Toutes les apps :** celles qui se mettent à jour elles-mêmes (Chrome, Slack, VS Code…) aussi (`--greedy`).",
+  "**Les apps installées à la main :** Brasseur repère celles que Homebrew connaît, et les lui confie en un clic.",
   "**Les taps tiers** sont rafraîchis et mis à jour comme les autres.",
   "**Ménage chaque semaine** avec `brew cleanup`.",
   "**Brasseur se met à jour lui-même** s'il est installé avec Homebrew.",
@@ -179,6 +180,14 @@ a = [
 ]
 
 [[faq.items]]
+q = "Brasseur peut-il mettre à jour toutes les apps de mon Mac ?"
+guide = "adopt-installed-apps"
+a = [
+  "Presque toutes celles que Homebrew connaît. Les apps installées avec Homebrew sont déjà suivies. Brasseur repère les autres : un clic sur **Confier**, et elles sont mises à jour avec le reste. Vos données et vos réglages restent en place.",
+  "Les exceptions : les apps de l'App Store, qui les met à jour lui-même, et celles que vous avez installées vous-même avec un `.pkg`. Quelques apps, comme VS Code ou Spotify, attendent votre mot de passe à chaque mise à jour.",
+]
+
+[[faq.items]]
 q = "Comment redémarrer un service brew après une mise à jour ?"
 guide = "restart-brew-services"
 a = [
@@ -247,7 +256,7 @@ related = "Autres guides"
 [guides_page]
 short = "Guides"
 title = "Guides Homebrew : mise à jour automatique, --greedy, services"
-description = "Des guides courts pour garder Homebrew à jour sur Mac : mise à jour automatique, brew update ou brew upgrade, casks --greedy et redémarrage des services brew."
+description = "Des guides courts pour Homebrew sur Mac : mise à jour automatique, brew update ou brew upgrade, casks --greedy, apps déjà installées et services brew."
 h1 = "Guides Homebrew"
 lead = "Des réponses courtes pour garder Homebrew à jour sur votre Mac, avec les commandes exactes."
 

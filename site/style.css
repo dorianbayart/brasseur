@@ -240,6 +240,8 @@ tbody th, thead td:first-child { position: sticky; left: 0; z-index: 1; backgrou
 .prose p, .prose ul, .prose ol, .prose h2, .prose h3, .prose .cmd-block { max-width: 38em; }
 .prose h2 { font-size: clamp(1.35rem, 1.1rem + 1vw, 1.7rem); margin: 1.8em 0 0.5em; }
 .prose > h2:first-child { margin-top: 0.5em; }
+.prose h3 { margin-top: 1.6em; }
+.prose h2 + h3 { margin-top: 0; }
 .prose ul, .prose ol { padding-left: 1.3em; margin: 0 0 1em; }
 .prose li { margin-bottom: 6px; }
 .cmd-block { align-items: flex-start; }

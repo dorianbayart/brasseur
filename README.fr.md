@@ -45,6 +45,9 @@ qui n'est pas utilisé. Les deux se règlent ou se désactivent au même endroit
   à jour qu'une fois que vous ne vous en servez plus. **Tout mettre à jour** ferme
   proprement les apps ouvertes, les met à jour, puis les relance.
 - **Il redémarre les services brew** après leur mise à jour.
+- **Il s'occupe aussi des apps installées à la main :** Brasseur repère celles que Homebrew
+  connaît. Un clic sur **Confier**, et elles sont mises à jour avec le reste. Vos données
+  et vos réglages restent en place.
 - **Il demande avant d'utiliser le mot de passe administrateur :** les apps installées par
   un `.pkg` ne sont jamais mises à jour toutes seules. Le mot de passe est demandé au
   moment du clic, puis oublié.
@@ -102,6 +105,15 @@ Si l'une d'elles ne se ferme pas (à cause d'une fenêtre de confirmation, par e
 mise à jour est annulée. Une fois à jour, les apps sont relancées en arrière-plan, et les
 services que vous avez démarrés sont redémarrés avec `brew services restart`. Un service
 démarré avec `sudo` est à redémarrer vous-même : le journal donne la commande exacte.
+
+**Confier une app à Homebrew.** Brasseur compare les apps de `/Applications` et de
+`~/Applications` à la liste publique des casks (`formulae.brew.sh`, téléchargée au plus
+une fois par jour). Une app est proposée si son nom et son identifiant correspondent à un
+cask. Les apps de l'App Store et celles qui passent par un `.pkg` sont laissées de côté.
+Une app à jour ou plus récente est rattachée avec `brew install --cask --adopt`. Une app
+en retard est remplacée avec `--force` : selon l'app, `--adopt` échouerait ou la
+laisserait à son ancienne version. Une copie de l'app est gardée pendant l'opération, et
+remise en place si Homebrew l'a retirée sans installer la nouvelle.
 
 **Rester en arrière-plan.** Les commandes lancées en fond tournent en priorité basse
 avec `taskpolicy`, et avec `HOMEBREW_DOWNLOAD_CONCURRENCY=1`. Tout ce qui modifie brew
@@ -168,6 +180,7 @@ Des guides courts sur le site, avec les commandes exactes :
 - [`brew update` ou `brew upgrade` : quelle différence ?](https://brasseur.0xdba.dev/fr/guides/brew-update-ou-brew-upgrade/)
 - [`brew upgrade --greedy` : mettre à jour Chrome, Slack et VS Code](https://brasseur.0xdba.dev/fr/guides/brew-upgrade-greedy/)
 - [Redémarrer un service brew après une mise à jour](https://brasseur.0xdba.dev/fr/guides/redemarrer-les-services-brew/)
+- [`brew install --adopt` : gérer une app déjà installée avec Homebrew](https://brasseur.0xdba.dev/fr/guides/brew-install-adopt/)
 
 ## Signaler un bug
 

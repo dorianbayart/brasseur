@@ -43,6 +43,9 @@ or turned off there.
   longer in use. **Upgrade All** quits open apps cleanly, upgrades them, then relaunches
   them.
 - **Restarts brew services** after upgrading them.
+- **Takes care of apps installed without Homebrew:** Brasseur finds the ones Homebrew
+  knows. Click **Adopt**, and they're updated with the rest. Your data and settings stay
+  in place.
 - **Asks before using the administrator password:** apps installed from a `.pkg` are never
   upgraded automatically. The password is asked when you click, then forgotten.
 - **A full Homebrew GUI:** updates, installed packages, search, install, uninstall,
@@ -96,6 +99,15 @@ confirmation dialog, for example), its upgrade is skipped. Once upgraded, apps a
 relaunched in the background, and services you started are restarted with
 `brew services restart`. A service started with `sudo` is left for you to restart: the
 log gives the exact command.
+
+**Adopting an app.** Brasseur compares the apps in `/Applications` and `~/Applications`
+with the public list of casks (`formulae.brew.sh`, downloaded at most once a day). An app
+is listed when both its name and its identifier match a cask. App Store apps and apps that
+use a `.pkg` are left out. An app that's up to date or newer is adopted with
+`brew install --cask --adopt`. An outdated one is replaced with `--force`: depending on
+the app, `--adopt` would fail or leave it at its old version. A copy of the app is kept
+during the operation, and put back if Homebrew removed the app without installing the new
+one.
 
 **Staying in the background.** Background commands run at low priority through
 `taskpolicy`, with `HOMEBREW_DOWNLOAD_CONCURRENCY=1`. Everything that changes brew goes
@@ -159,6 +171,7 @@ Short guides on the website, with the exact commands:
 - [`brew update` vs `brew upgrade`: what's the difference?](https://brasseur.0xdba.dev/guides/brew-update-vs-brew-upgrade/)
 - [`brew upgrade --greedy`: update Chrome, Slack and VS Code](https://brasseur.0xdba.dev/guides/brew-upgrade-greedy/)
 - [How to restart brew services after an upgrade](https://brasseur.0xdba.dev/guides/restart-brew-services-after-upgrade/)
+- [`brew install --adopt`: manage an installed app with Homebrew](https://brasseur.0xdba.dev/guides/brew-install-adopt/)
 
 ## Reporting a bug
 

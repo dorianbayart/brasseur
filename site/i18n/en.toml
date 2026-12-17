@@ -85,6 +85,7 @@ items = [
   "**Regular checks:** `brew update` and `brew outdated`, from every hour to once a day.",
   "**Automatic upgrades** of formulae and casks, with no terminal.",
   "**Every app included:** apps that update themselves (Chrome, Slack, VS Code…) are upgraded too (`--greedy`).",
+  "**Apps installed without Homebrew:** Brasseur finds the ones Homebrew knows, and has it adopt them in one click.",
   "**Third-party taps** are refreshed and upgraded like the rest.",
   "**Weekly cleanup** with `brew cleanup`.",
   "**Self-updating** when installed with Homebrew.",
@@ -179,6 +180,14 @@ a = [
 ]
 
 [[faq.items]]
+q = "Can Brasseur update every app on my Mac?"
+guide = "adopt-installed-apps"
+a = [
+  "Almost every app Homebrew knows. Apps installed with Homebrew are already covered. Brasseur finds the others: click **Adopt**, and they're updated with the rest. Your data and settings stay in place.",
+  "The exceptions: App Store apps, which the App Store updates itself, and apps you installed yourself from a `.pkg`. A few apps, like VS Code or Spotify, wait for your password at each update.",
+]
+
+[[faq.items]]
 q = "How do I restart brew services after an upgrade?"
 guide = "restart-brew-services"
 a = [
@@ -247,7 +256,7 @@ related = "Other guides"
 [guides_page]
 short = "Guides"
 title = "Homebrew guides: automatic updates, --greedy, services"
-description = "Short guides to keep Homebrew up to date on a Mac: automatic updates, brew update vs brew upgrade, --greedy casks and restarting brew services."
+description = "Short guides to keep Homebrew up to date on a Mac: automatic updates, brew update vs brew upgrade, --greedy casks, installed apps and brew services."
 h1 = "Homebrew guides"
 lead = "Short answers to keep Homebrew up to date on your Mac, with the exact commands."
 
