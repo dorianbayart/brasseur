@@ -150,13 +150,14 @@ COMMANDS = {
 }
 
 
+def nowrap_options(text):
+    """Une option comme « --adopt » ne se coupe pas en bout de ligne."""
+    return re.sub(r"(?<!\S)--?\w[\w-]*", r'<span class="nw">\g<0></span>', text)
+
+
 def command_html(cmd):
     """Une commande lisible sur mobile : coupure possible après « / », jamais dans une option."""
-    words = []
-    for word in cmd.split(" "):
-        word = re.sub(r"(?<!~)/", "/<wbr>", html.escape(word))  # jamais « ~/ » seul en bout de ligne
-        words.append(f'<span class="nw">{word}</span>' if word.startswith("-") else word)
-    return " ".join(words)
+    return nowrap_options(re.sub(r"(?<!~)/", "/<wbr>", html.escape(cmd)))  # jamais « ~/ » seul en bout de ligne
 
 
 def french_spacing(value):
@@ -193,8 +194,9 @@ def code_block(code, t):
 
 def block_md(text, t):
     """Le Markdown des guides : titres ## et ###, paragraphes, listes « - » et « 1. »,
-    blocs de commandes entre ```. Une ligne par élément de liste."""
-    out = []
+    blocs de commandes entre ```. Une ligne par élément de liste. Renvoie le HTML et le
+    sommaire : les titres ##, avec leurs sous-titres ###."""
+    out, toc = [], []
     for chunk in re.split(r"(```.*?```)", text, flags=re.S):
         if chunk.startswith("```"):
             out.append(code_block(chunk[3:-3].split("\n", 1)[1].rstrip("\n"), t))
@@ -206,7 +208,10 @@ def block_md(text, t):
                 continue
             if heading:
                 n, title = len(heading.group(1)), heading.group(2)
-                out.append(f'<h{n} id="{slugify(plain(title))}">{inline_md(title)}</h{n}>')
+                label = nowrap_options(inline_md(title))
+                entry = {"id": slugify(plain(title)), "label": label, "sub": []}
+                (toc if n == 2 else toc[-1]["sub"]).append(entry)
+                out.append(f'<h{n} id="{entry["id"]}">{label}</h{n}>')
             elif all(line.startswith("- ") for line in lines):
                 out.append("<ul>" + "".join(f"<li>{inline_md(line[2:])}</li>" for line in lines) + "</ul>")
             elif all(re.match(r"\d+\. ", line) for line in lines):
@@ -214,7 +219,7 @@ def block_md(text, t):
                                             for line in lines) + "</ol>")
             else:
                 out.append(f"<p>{inline_md(' '.join(lines))}</p>")
-    return "\n".join(out)
+    return "\n".join(out), toc
 
 
 def plain(text):
@@ -531,10 +536,12 @@ def build_pages(texts, guides, compare_data, ctx_common, tpl):
         def page(paths, body, title, description, *, og_title=None, og_description=None,
                  og_type="article", crumbs=(), lds=(), current=None):
             url = BASE_URL + paths[lang]
+            # aria-current : « page » sur la page du menu elle-même, « true » sur un guide, rangé dessous.
+            here = "page" if paths in PATHS.values() else "true"
             nav = [
                 {"href": links["home"] + "#features", "label": t["nav"]["features"]},
-                {"href": links["compare"], "label": t["nav"]["compare"], "current": current == "compare"},
-                {"href": links["guides"], "label": t["nav"]["guides"], "current": current == "guides"},
+                {"href": links["compare"], "label": t["nav"]["compare"], "current": current == "compare" and here},
+                {"href": links["guides"], "label": t["nav"]["guides"], "current": current == "guides" and here},
                 {"href": links["home"] + "#faq", "label": t["nav"]["faq"]},
                 {"href": links["home"] + "#install", "label": t["nav"]["install"]},
             ]
@@ -606,13 +613,15 @@ def build_pages(texts, guides, compare_data, ctx_common, tpl):
 
         # Guides
         for g in guide_list:
-            view = {**g, "html": block_md(g["body"], t), "updated_label": long_date(g["updated"], lang)}
+            text, toc = block_md(g["body"], t)
+            view = {**g, "html": text, "updated_label": long_date(g["updated"], lang)}
             related = [{"url": r["url"], "name": r["h1"]} for r in guide_list if r["id"] != g["id"]]
             related.append({"url": links["compare"], "name": cp["h1"]})
-            body = render(tpl["guide"], {**base, "g": view, "related": related})
+            body = render(tpl["guide"], {**base, "g": view, "related": related,
+                                         "toc": render(tpl["toc"], {"toc": toc})})
             paths = {l: guides[g["id"]][l]["path"] for l in LANGS}
             page(paths, body, g["title"], g["description"],
-                 crumbs=[home_crumb, guides_crumb, {"name": g["short"], "path": g["url"]}],
+                 crumbs=[home_crumb, guides_crumb, {"name": g["short"], "path": g["url"]}], current="guides",
                  lds=[article_ld("TechArticle", g["h1"], g["description"], BASE_URL + g["url"], lang,
                                  g["published"], g["updated"])])
     return sitemap

@@ -1,0 +1,4 @@
+<ul>
+  {% for s in toc %}<li><a href="#{{ s.id }}">{{ s.label|raw }}</a>{% if s.sub %}
+    <ul>{% for u in s.sub %}<li><a href="#{{ u.id }}">{{ u.label|raw }}</a></li>{% endfor %}</ul>{% endif %}</li>
+  {% endfor %}</ul>

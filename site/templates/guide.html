@@ -4,15 +4,27 @@
     <p class="lead">{{ g.summary|md }}</p>
     <p class="dates">{{ t.guides.updated }} <time datetime="{{ g.updated }}">{{ g.updated_label }}</time></p>
   </header>
-  <div class="wrap prose">
-    {{ g.html|raw }}
-    {{ cta|raw }}
-    <nav class="related" aria-labelledby="related-title">
-      <h2 id="related-title">{{ t.guides.related }}</h2>
-      <ul>
-        {% for r in related %}<li><a href="{{ r.url }}">{{ r.name }}</a></li>
-        {% endfor %}
-      </ul>
+  <div class="wrap guide-body">
+    <nav class="toc toc-folded" aria-label="{{ t.guides.toc }}">
+      <details>
+        <summary>{{ t.guides.toc }}</summary>
+        {{ toc|raw }}
+      </details>
     </nav>
+    <nav class="toc toc-side" aria-labelledby="toc-title">
+      <p id="toc-title">{{ t.guides.toc }}</p>
+      {{ toc|raw }}
+    </nav>
+    <div class="prose">
+      {{ g.html|raw }}
+      {{ cta|raw }}
+      <nav class="related" aria-labelledby="related-title">
+        <h2 id="related-title">{{ t.guides.related }}</h2>
+        <ul>
+          {% for r in related %}<li><a href="{{ r.url }}">{{ r.name }}</a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+    </div>
   </div>
 </article>

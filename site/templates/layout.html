@@ -45,7 +45,7 @@
     </a>
     <nav aria-label="{{ t.nav.label }}">
       <ul>
-        {% for n in nav %}<li class="nav-section"><a href="{{ n.href }}"{% if n.current %} aria-current="page"{% endif %}>{{ n.label }}</a></li>
+        {% for n in nav %}<li class="nav-section"><a href="{{ n.href }}"{% if n.current %} aria-current="{{ n.current }}"{% endif %}>{{ n.label }}</a></li>
         {% endfor %}<li><a href="{{ other.path }}" hreflang="{{ other.lang }}" lang="{{ other.lang }}">{{ other.label }}</a></li>
         <li><a href="{{ repo_url }}">GitHub</a></li>
       </ul>

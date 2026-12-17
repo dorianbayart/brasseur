@@ -251,14 +251,15 @@ link = "Découvrir Brasseur"
 
 [guides]
 updated = "Mis à jour le"
+toc = "Sur cette page"
 related = "Autres guides"
 
 [guides_page]
 short = "Guides"
 title = "Guides Homebrew : mise à jour automatique, --greedy, services"
-description = "Des guides courts pour Homebrew sur Mac : mise à jour automatique, brew update ou brew upgrade, casks --greedy, apps déjà installées et services brew."
+description = "Des guides pour garder Homebrew et vos apps à jour sur Mac : mise à jour automatique, --greedy, apps déjà installées, services, remplacer MacUpdater."
 h1 = "Guides Homebrew"
-lead = "Des réponses courtes pour garder Homebrew à jour sur votre Mac, avec les commandes exactes."
+lead = "Des réponses courtes pour garder Homebrew et vos apps à jour sur votre Mac, avec les commandes exactes."
 
 [compare_page]
 short = "Comparatif"
