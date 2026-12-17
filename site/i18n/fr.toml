@@ -40,7 +40,7 @@ facts = "Gratuit et libre · macOS 15 ou plus · Mac Apple silicon · En frança
 hero = "Brasseur, Homebrew en pilote automatique : la fenêtre des mises à jour Homebrew et le menu de Brasseur dans la barre des menus de macOS"
 updates = "Fenêtre de Brasseur avec les mises à jour Homebrew disponibles pour les apps et les formules, et la pastille « utilisé »"
 menu = "Menu de Brasseur dans la barre des menus de macOS pendant une mise à jour Homebrew : une chope de bière qui se remplit, et l'état de chaque paquet"
-settings = "Réglages de Brasseur : vérification et mise à jour automatiques de Homebrew, fermeture et relance des apps ouvertes, redémarrage des services brew"
+settings = "Réglages de Brasseur : vérification et mise à jour automatiques de Homebrew, délai avant de mettre à jour une app, fermeture et relance des apps ouvertes, redémarrage des services brew"
 installed = "Liste des paquets Homebrew installés dans Brasseur, avec la version et la taille de chaque formule et de chaque cask"
 search = "Recherche d'un paquet Homebrew dans Brasseur, avec sa fiche et le bouton Installer"
 og = "Brasseur, Homebrew en pilote automatique : une app de la barre des menus de macOS qui met Homebrew à jour toute seule"
@@ -97,6 +97,7 @@ items = [
   "**Le nombre de mises à jour en attente** dans la barre des menus, avec en option un badge sur le Dock et des notifications.",
   "**Les apps qui demandent le mot de passe administrateur** (installées par `.pkg`) ne sont jamais mises à jour toutes seules : le mot de passe est demandé au moment du clic.",
   "**Les paquets épinglés ou ignorés** (`brew pin`, ou d'un clic droit) sont exclus des mises à jour groupées.",
+  "**Un délai avant de mettre à jour une app**, si vous le voulez : 24 h ou 3 jours après sa sortie, pour réduire le risque d'installer une version infectée.",
   "**Une vraie interface pour Homebrew :** mises à jour, paquets installés, recherche, installation, désinstallation, `brew doctor` et le journal en direct.",
   "**Quelques réglages clairs :** fréquence des vérifications, mise à jour automatique, apps ouvertes, services, lancement à l'ouverture de session.",
 ]
@@ -106,7 +107,7 @@ title = "Léger et discret"
 items = [
   "**Priorité basse** (`taskpolicy`), un téléchargement à la fois.",
   "**En pause** sans réseau ou en veille. Une mise à jour qui échoue est retentée plus tard.",
-  "**Pas de compte, pas de statistiques, pas de serveur :** Brasseur télécharge seulement les icônes des paquets, sur leur site, et la liste publique des apps de Homebrew.",
+  "**Pas de compte, pas de statistiques, pas de serveur :** Brasseur télécharge seulement les icônes des paquets, sur leur site, et la liste publique des apps de Homebrew. Si vous choisissez un délai, il demande aussi à GitHub la date de sortie des nouvelles versions.",
   "**Logiciel libre** sous [licence AGPL-3.0](https://github.com/dorianbayart/brasseur/blob/main/LICENSE), en français et en anglais.",
 ]
 
@@ -201,6 +202,15 @@ a = [
 ]
 
 [[faq.items]]
+q = "Et si la nouvelle version d'une app contient un logiciel malveillant ?"
+guide = "update-homebrew-automatically"
+section = "Mettre à jour tout de suite, ou attendre un peu ?"
+a = [
+  "Une version infectée est souvent repérée et retirée en quelques jours. Dans les réglages, vous pouvez demander à Brasseur d'attendre 24 h ou 3 jours après la sortie d'une version. En contrepartie, les corrections de sécurité urgentes arrivent plus tard. Pour ne pas attendre, cliquez sur **Mettre à jour maintenant**, à côté de l'app.",
+  "Ce n'est pas une garantie, et une app qui se met à jour elle-même, comme Chrome ou Slack, peut le faire sans attendre Brasseur.",
+]
+
+[[faq.items]]
 q = "Existe-t-il une interface graphique pour Homebrew sur macOS 15 Sequoia ?"
 a = [
   "Oui : Brasseur fonctionne dès macOS 15 Sequoia, avec une vraie fenêtre macOS pour parcourir, chercher, installer, mettre à jour et désinstaller des paquets. Mais vous aurez rarement besoin de l'ouvrir : les mises à jour se font toutes seules.",
@@ -215,7 +225,7 @@ a = [
 [[faq.items]]
 q = "Brasseur collecte-t-il des données ?"
 a = [
-  "Non. Pas de compte, pas de statistiques, pas de serveur. Brasseur télécharge seulement les icônes des paquets, sur leur site, et la liste publique des apps de Homebrew. Ce site n'a ni cookies ni statistiques.",
+  "Non. Pas de compte, pas de statistiques, pas de serveur. Brasseur télécharge seulement les icônes des paquets, sur leur site, et la liste publique des apps de Homebrew. Si vous choisissez d'attendre avant de mettre à jour les apps, il demande aussi à GitHub la date de sortie de leurs nouvelles versions. Ce site n'a ni cookies ni statistiques.",
 ]
 
 [[faq.items]]

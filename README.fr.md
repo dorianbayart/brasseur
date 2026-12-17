@@ -51,6 +51,9 @@ qui n'est pas utilisé. Les deux se règlent ou se désactivent au même endroit
 - **Il demande avant d'utiliser le mot de passe administrateur :** les apps installées par
   un `.pkg` ne sont jamais mises à jour toutes seules. Le mot de passe est demandé au
   moment du clic, puis oublié.
+- **Il peut attendre avant de mettre à jour une app :** 24 heures ou 3 jours après la
+  sortie d'une version, pour réduire le risque d'en installer une infectée. Désactivé par
+  défaut.
 - **Une vraie interface pour Homebrew :** mises à jour, paquets installés, recherche,
   installation, désinstallation, `brew cleanup`, `brew autoremove`, `brew doctor`, et la
   sortie de chaque commande en direct.
@@ -94,6 +97,24 @@ ni épinglés (`brew pin`), ni ignorés, ni protégés par le mot de passe admin
   mot de passe. Un cask qui en réclame un est retenu, et c'est vous qui le mettez à jour ;
 - jamais pendant que le Mac est en veille. Une mise à jour qui échoue est retentée au bout
   de 6 heures, ou de 15 minutes si le téléchargement a été coupé.
+
+**Attendre avant de mettre à jour une app.** Il arrive que des pirates glissent un
+logiciel malveillant dans une mise à jour. Cette version infectée est souvent repérée et
+retirée en quelques jours. Dans les réglages, vous pouvez demander à Brasseur d'attendre
+24 heures ou 3 jours après la sortie d'une version. En contrepartie, les corrections de
+sécurité urgentes arrivent plus tard, elles aussi. Pour ne pas attendre, cliquez sur
+**Mettre à jour maintenant** à côté de l'app.
+
+- Le délai compte depuis la sortie de la version, pas depuis le moment où Brasseur la
+  trouve. La date vient de l'historique public du cask, sur GitHub, ou de l'historique du
+  tap, déjà sur votre Mac.
+- Chaque nouvelle version attend à son tour. Si les versions d'une app s'enchaînent sans
+  qu'aucune n'arrive au bout du délai, Brasseur installe la dernière après 7 jours.
+- Les formules n'attendent jamais : c'est là que les corrections urgentes comptent le
+  plus, et Homebrew relit et compile lui-même celles de son dépôt officiel.
+- Ce délai n'est pas une garantie : une version infectée peut passer inaperçue plus
+  longtemps, et une app qui se met à jour elle-même (Chrome, Slack…) peut le faire sans
+  attendre Brasseur.
 
 **Protéger les programmes qui tournent.** Les formules utilisées, et leurs dépendances,
 gardent leur ancienne version sur le disque : elles sont passées à

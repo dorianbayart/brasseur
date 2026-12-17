@@ -7,7 +7,7 @@ h1 = "Comment mettre à jour Homebrew automatiquement sur Mac"
 description = "Homebrew ne met jamais vos paquets à jour tout seul. Comment garder vos apps, formules et casks à jour automatiquement, sans casser ce qui tourne."
 summary = "Homebrew ne met jamais rien à jour tout seul. Comment garder tous vos paquets à jour sans y penser, et sans casser ce qui tourne."
 published = 2026-12-11
-updated = 2026-12-11
+updated = 2026-12-17
 +++
 ## Ce que Homebrew fait tout seul
 
@@ -36,6 +36,17 @@ Ouvrez-le une fois et cochez **Lancer à l'ouverture de session** dans ses régl
 - Il lance `brew cleanup` tous les 7 jours, et se met à jour lui-même.
 
 Il faut macOS 15 ou plus, sur un Mac Apple silicon.
+
+## Mettre à jour tout de suite, ou attendre un peu ?
+
+Il arrive que des pirates glissent un logiciel malveillant dans la mise à jour d'une app. Cette version infectée est souvent repérée et retirée en quelques jours, mais une mise à jour automatique peut l'installer avant. Attendre protège, mais retarde aussi les corrections de sécurité urgentes. À vous de choisir, avec le réglage **Attendre avant de mettre à jour une app** :
+
+- **Non** (par défaut) : les corrections de sécurité arrivent au plus tôt, mais une version infectée aussi.
+- **24 h** ou **3 jours** : chaque nouvelle version attend ce délai après sa sortie. Pour ne pas attendre, cliquez sur **Mettre à jour maintenant**, à côté de l'app.
+
+Si les versions d'une app s'enchaînent sans qu'aucune n'arrive au bout du délai, Brasseur installe la dernière après 7 jours. Les formules n'attendent jamais : c'est là que les corrections urgentes comptent le plus, et Homebrew relit et compile lui-même celles de son dépôt officiel.
+
+Ce délai n'est pas une garantie : une version infectée peut passer inaperçue plus longtemps, et une app qui se met à jour elle-même (Chrome, Slack…) peut le faire sans attendre Brasseur.
 
 ## Pourquoi un brew upgrade programmé ne suffit pas
 

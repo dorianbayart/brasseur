@@ -3,6 +3,7 @@ import Foundation
 /// `Brasseur --selftest` : lit l'état réel de brew sans interface et affiche un résumé, puis quitte.
 enum SelfTest {
     static func run() {
+        if CommandLine.arguments.contains("--delay-test") { exit(ReleaseDelayTest.run() ? 0 : 1) }
         guard let runner = BrewRunner() else { print("brew introuvable"); exit(1) }
         if CommandLine.arguments.contains("--askpass-test") { askpassTest(); exit(0) }
         let done = DispatchSemaphore(value: 0)

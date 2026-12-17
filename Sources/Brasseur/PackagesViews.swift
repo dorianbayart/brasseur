@@ -145,6 +145,11 @@ struct UpdatesView: View {
             }
         })
         let bulk = model.pendingPackages
+        let waiting = model.waitingPackages.count
+        // « Mettre à jour maintenant » demande plus de place, surtout en français.
+        let buttonWidth = waiting > 0 ? max(92, UpgradeButton.nowWidth) : 92
+        // Et le temps restant reste lisible, sauf à côté de l'inspecteur, qui le montre déjà.
+        let stateWidth: CGFloat = waiting > 0 && !ui.inspectorVisible ? 108 : 40
         let free = bulk.filter { !$0.inUse }
         let inUse = bulk.count - free.count
 
@@ -152,7 +157,7 @@ struct UpdatesView: View {
             // Titre et boutons sur une ligne ; quand l'inspecteur ou une fenêtre étroite prend la place,
             // les boutons passent sous le titre au lieu de pousser la barre latérale.
             TitleAndActionsLayout {
-                header(outdated: outdated.count, bulk: bulk.count, inUse: inUse)
+                header(outdated: outdated.count, bulk: bulk.count, inUse: inUse, waiting: waiting)
                 HStack(spacing: 12) { actions(bulk: bulk.count, free: free.count) }
             }
             .padding(16)
@@ -194,9 +199,9 @@ struct UpdatesView: View {
                     TableColumn(tr("Taille")) { p in SizeText(package: p) }
                         .width(min: 76, ideal: 80, max: 96)
                     TableColumn(tr("État")) { p in StatusBadges(package: p) }
-                        .width(min: 40, ideal: 130, max: 220)
+                        .width(min: stateWidth, ideal: 130, max: 220)
                     TableColumn("") { p in UpgradeButton(package: p) { requestUpgrade(p) } }
-                        .width(min: 92, ideal: 100, max: 110)
+                        .width(min: buttonWidth, ideal: buttonWidth + 8, max: buttonWidth + 18)
                 }
                 .contextMenu(forSelectionType: String.self) { ids in
                     PackageMenu(ids: ids, pending: $pending, onUpgrade: requestUpgrade)
@@ -227,16 +232,16 @@ struct UpdatesView: View {
     }
 
     /// Nombre de mises à jour, puis ce qui ne sera pas mis à jour d'un coup.
-    private func header(outdated: Int, bulk: Int, inUse: Int) -> some View {
+    private func header(outdated: Int, bulk: Int, inUse: Int, waiting: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             // Même nombre que la barre des menus, le Dock et la barre latérale : les mises à jour
-            // ignorées ou épinglées sont listées, mais comptées à part dans la phrase du dessous.
+            // ignorées, épinglées ou en attente sont listées, mais comptées à part dans la phrase du dessous.
             // Avant la lecture des paquets, « Tout est à jour » serait faux : le nom de la section.
             Text(!model.loaded ? tr("Mises à jour")
-                 : bulk == 0 ? tr("Tout est à jour")
+                 : bulk == 0 ? model.nothingToInstallTitle
                  : trn(bulk, "%d mise à jour disponible", "%d mises à jour disponibles"))
                 .font(.title2.weight(.semibold))
-            let detail = summary(outdated: outdated, bulk: bulk, inUse: inUse)
+            let detail = summary(outdated: outdated, bulk: bulk, inUse: inUse, waiting: waiting)
             if !detail.isEmpty {
                 Text(detail).foregroundStyle(.secondary)
             }
@@ -257,28 +262,33 @@ struct UpdatesView: View {
             Button(tr("Mettre à jour les paquets non utilisés (%d)", free)) { model.upgrade(.allExceptInUse) }
                 .help(tr("Les apps ouvertes, les services démarrés et les programmes en cours ne sont pas mis à jour"))
         }
-        Button(tr("Tout mettre à jour (%d)", bulk)) { pending = .upgradeOrConfirm(.all) }
-            .buttonStyle(.borderedProminent)
-            .disabled(bulk == 0)
-            .help(model.quitAndRelaunch ? tr("Demande votre accord avant de fermer puis relancer une app ouverte")
-                                        : tr("Les apps ouvertes ne sont pas mises à jour"))
+        // Rien à installer pour l'instant : chaque app en attente garde son propre bouton.
+        if bulk > 0 || model.waitingPackages.isEmpty {
+            Button(tr("Tout mettre à jour (%d)", bulk)) { pending = .upgradeOrConfirm(.all) }
+                .buttonStyle(.borderedProminent)
+                .disabled(bulk == 0)
+                .help(model.quitAndRelaunch ? tr("Demande votre accord avant de fermer puis relancer une app ouverte")
+                                            : tr("Les apps ouvertes ne sont pas mises à jour"))
+        }
     }
 
-    /// Les apps d'abord, puis les formules installées à la main, puis les dépendances.
+    /// Les apps d'abord, puis les formules installées à la main, puis les dépendances ; à la fin, les apps
+    /// qui attendent : il n'y a rien à y faire.
     private func sorted(_ list: [BrewPackage]) -> [BrewPackage] {
-        func rank(_ p: BrewPackage) -> Int { p.kind == .cask ? 0 : (p.onRequest ? 1 : 2) }
+        func rank(_ p: BrewPackage) -> Int { model.waits[p.id] != nil ? 3 : p.kind == .cask ? 0 : (p.onRequest ? 1 : 2) }
         return list.sorted { a, b in
             rank(a) != rank(b) ? rank(a) < rank(b) : a.name.localizedStandardCompare(b.name) == .orderedAscending
         }
     }
 
     /// Ce qui ne sera pas mis à jour d'un coup, en phrases courtes ; vide quand il n'y a rien à dire.
-    private func summary(outdated: Int, bulk: Int, inUse: Int) -> String {
+    private func summary(outdated: Int, bulk: Int, inUse: Int, waiting: Int) -> String {
         var parts: [String] = []
         if inUse > 0 {
             parts.append(trn(inUse, "%d paquet est utilisé en ce moment.", "%d paquets sont utilisés en ce moment."))
         }
-        let excluded = outdated - bulk
+        if let waitingSummary = model.waitingSummary { parts.append(waitingSummary) }
+        let excluded = outdated - bulk - waiting
         if excluded > 0 {
             parts.append(trn(excluded, "La liste montre aussi %d paquet ignoré ou épinglé.",
                              "La liste montre aussi %d paquets ignorés ou épinglés."))
@@ -508,6 +518,8 @@ struct UpgradeButton: View {
     var body: some View {
         if model.isActiveOrQueued(package.id) {
             QueueState(id: package.id)
+        } else if model.waits[package.id] != nil {
+            upgradeNow
         } else if prominent {
             Button(tr("Mettre à jour"), action: action)
                 .buttonStyle(.borderedProminent)
@@ -521,6 +533,21 @@ struct UpgradeButton: View {
                 .disabled(package.pinned)
                 .accessibilityLabel(tr("Mettre à jour %@", package.title))
         }
+    }
+
+    /// App qui attend la fin du délai : le bouton dit qu'il passe outre, et n'est jamais le bouton principal.
+    private var upgradeNow: some View {
+        Button(tr("Mettre à jour maintenant"), action: action)
+            .buttonStyle(.bordered)
+            .controlSize(prominent ? .regular : .small)
+            .help(tr("Met à jour l'app sans attendre la fin du délai"))
+            .accessibilityLabel(tr("Mettre à jour %@ maintenant", package.title))
+    }
+
+    /// Place de ce bouton dans une table : son texte et ses marges.
+    static var nowWidth: CGFloat {
+        let font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        return ceil((tr("Mettre à jour maintenant") as NSString).size(withAttributes: [.font: font]).width) + 24
     }
 }
 
@@ -738,7 +765,10 @@ struct PackageMenu: View {
         let selected = model.packages.filter { ids.contains($0.id) }
         if selected.count == 1, let p = selected.first {
             if p.outdated {
-                Button(tr("Mettre à jour %@", p.title)) { onUpgrade(p) }.disabled(p.pinned)
+                Button(model.waits[p.id] == nil ? tr("Mettre à jour %@", p.title) : tr("Mettre à jour %@ maintenant", p.title)) {
+                    onUpgrade(p)
+                }
+                .disabled(p.pinned)
             }
             if p.outdated || model.isIgnored(p) {
                 Button(model.isIgnored(p) ? tr("Ne plus ignorer les mises à jour") : tr("Ignorer les mises à jour")) {

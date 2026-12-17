@@ -89,7 +89,8 @@ struct UpgradeProgress: Equatable, Sendable {
 
 /// Paquets que la dernière mise à jour n'a pas réussi à installer.
 struct UpgradeFailure: Equatable, Sendable {
-    let ids: Set<String>
+    /// Version qui a échoué, par paquet : l'échec ne vaut plus pour la suivante.
+    let versions: [String: String]
     let downloadCut: Bool
     /// Prochain essai automatique, ou nil après une mise à jour lancée à la main.
     let retryAt: Date?

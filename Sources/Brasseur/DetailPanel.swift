@@ -48,6 +48,12 @@ struct PackageInspector: View {
                     if package.outdated {
                         InspectorField(tr("Disponible")) { selectable(package.latestVersion, monospaced: true) }
                     }
+                    if let wait = model.waits[package.id] {
+                        if let released = wait.released {
+                            InspectorField(tr("Sortie de cette version")) { selectable(exactDate(released)) }
+                        }
+                        InspectorField(tr("Fin de l'attente")) { selectable(exactDate(wait.end)) }
+                    }
                     InspectorField(tr("Taille")) {
                         Text(package.size == nil ? tr("calcul en cours…") : package.formattedSize).monospacedDigit()
                     }

@@ -39,6 +39,9 @@ struct FormulaJSON: Decodable {
 
 struct CaskJSON: Decodable {
     let token: String
+    let tap: String?
+    let ruby_source_path: String?
+    let bundle_short_version: String?
     let name: [String]?
     let desc: String?
     let homepage: String?
@@ -140,6 +143,11 @@ struct ServiceJSON: Decodable {
 }
 
 enum BrewParser {
+    /// Sans cette liste, les apps qui se mettent à jour seules semblent à jour.
+    static func canRead(outdated: Data?) -> Bool {
+        outdated.flatMap { try? JSONDecoder().decode(OutdatedJSON.self, from: $0) } != nil
+    }
+
     static func packages(info: Data, outdated: Data?, services: Data?) throws -> [BrewPackage] {
         let decoder = JSONDecoder()
         let infoRoot = try decoder.decode(InfoJSON.self, from: info)
@@ -182,7 +190,8 @@ enum BrewParser {
                 pinned: false, onRequest: true, autoUpdates: c.auto_updates ?? false,
                 needsAdmin: artifacts.contains { $0.needsAdmin },
                 deprecated: (c.deprecated ?? false) || (c.disabled ?? false),
-                appPaths: artifacts.compactMap(\.appTarget), serviceStatus: nil, serviceUser: nil))
+                appPaths: artifacts.compactMap(\.appTarget), serviceStatus: nil, serviceUser: nil,
+                tap: c.tap, sourcePath: c.ruby_source_path, bundleVersion: c.bundle_short_version))
         }
         return result.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }

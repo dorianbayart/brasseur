@@ -250,6 +250,19 @@ func relativeDate(_ date: Date) -> String {
     date.formatted(Date.RelativeFormatStyle(presentation: .named).locale(L10n.locale))
 }
 
+/// Jour et heure dans la langue de l'app (« vendredi 18 décembre à 14:20 »).
+func exactDate(_ date: Date) -> String {
+    date.formatted(.dateTime.weekday(.wide).day().month(.wide).hour().minute().locale(L10n.locale))
+}
+
+extension ReleaseWait {
+    /// Info-bulle : depuis quand et jusqu'à quand l'app attend.
+    var help: String {
+        let until = tr("Attend jusqu'au %@.", exactDate(end))
+        return released.map { tr("Version sortie le %@.", exactDate($0)) + "\n" + until } ?? until
+    }
+}
+
 struct StatusBar: View {
     @ObservedObject private var model = AppModel.shared
     let showLog: () -> Void
@@ -337,6 +350,10 @@ struct StatusBadges: View {
         } else if model.queuedIDs.contains(package.id) {
             chips.append(Chip(text: tr("en attente"), symbol: "clock.fill", tone: .activity, help: tr("Attend son tour pour être mis à jour")))
         }
+        // Rien à faire : une information, pas une alerte.
+        if let wait = model.waits[package.id], !model.isActiveOrQueued(package.id) {
+            chips.append(Chip(text: wait.remaining, symbol: "hourglass", tone: .neutral, help: wait.help))
+        }
         if package.inUse { chips.append(.inUse(help: package.usageDescription)) }
         if package.extensionActive {
             chips.append(Chip(text: tr("extension"), symbol: "puzzlepiece.extension.fill", tone: .running,
@@ -353,13 +370,15 @@ struct StatusBadges: View {
     }
 }
 
-/// Les pastilles d'une cellule de table : sans leur mot quand la colonne est trop étroite.
+/// Les pastilles d'une cellule de table. Colonne trop étroite : seule la première garde son mot (le temps
+/// restant d'une app en attente), puis plus aucune.
 struct ChipCell: View {
     let chips: [Chip]
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 4) { ForEach(chips.indices, id: \.self) { chips[$0] } }
+            HStack(spacing: 3) { ForEach(chips.indices, id: \.self) { $0 == 0 ? chips[$0] : chips[$0].compact } }
             HStack(spacing: 3) { ForEach(chips.indices, id: \.self) { chips[$0].compact } }
         }
         // Une cellule de table = une phrase pour VoiceOver (« utilisé, admin »), en mode compact aussi.

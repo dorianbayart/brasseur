@@ -52,6 +52,18 @@ struct BrewPackage: Identifiable, Hashable, Sendable {
     var runningExtensions: [String] = []
     /// Taille sur disque (nil tant qu'elle n'est pas calculée, ou inconnue pour un installeur .pkg).
     var size: Int64? = nil
+    /// Tap d'un cask, et son fichier dans ce tap (« Casks/v/vlc.rb ») : son historique donne les dates de sortie.
+    var tap: String? = nil
+    var sourcePath: String? = nil
+    /// Version lue dans l'app elle-même.
+    var bundleVersion: String? = nil
+
+    /// Version vraiment installée : une app qui se met à jour seule dépasse celle que brew a notée.
+    var actualVersion: String {
+        guard let bundleVersion, HandoverScanner.compare(bundleVersion, installedVersion) == .newer,
+              HandoverScanner.compare(bundleVersion, latestVersion) != .newer else { return installedVersion }
+        return bundleVersion
+    }
 
     var sizeForSort: Int64 { size ?? -1 }
     var kindLabel: String { kind.label }

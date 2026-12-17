@@ -370,6 +370,34 @@ private let englishStrings: [String: String] = [
     "Vie privée : chaque site reçoit une demande de votre Mac. Option désactivée : une icône générique.":
         "Privacy: each website receives a request from your Mac. When off: a generic icon.",
 
+    // Délai avant la mise à jour des apps
+    "Attendre avant de mettre à jour une app": "Wait before upgrading an app",
+    "Non": "No",
+    "24 h": "24 hours",
+    "3 jours": "3 days",
+    "Vous recevez les corrections de sécurité au plus tôt, mais aussi une version infectée si personne ne l'a encore repérée.":
+        "You get security fixes as early as possible, but also a compromised version if nobody has spotted it yet.",
+    "Ce délai laisse le temps de repérer et de retirer une version infectée. En contrepartie, les corrections de sécurité urgentes arrivent plus tard. Pour ne pas attendre, cliquez sur « Mettre à jour maintenant ».":
+        "This leaves time for a compromised version to be spotted and pulled. The downside: urgent security fixes arrive later. To skip the wait, click “Upgrade Now”.",
+    "Mettre à jour maintenant": "Upgrade Now",
+    "Mettre à jour %@ maintenant": "Upgrade %@ Now",
+    "Met à jour l'app sans attendre la fin du délai": "Upgrades the app without waiting for the delay to end",
+    "dans 1 h": "in 1 hour",
+    "dans %d h": "in %d hours",
+    "dans %d jour": "in %d day",
+    "dans %d jours": "in %d days",
+    "Attend jusqu'au %@.": "Waiting until %@.",
+    "Version sortie le %@.": "Version released on %@.",
+    "Sortie de cette version": "Version released",
+    "Fin de l'attente": "Wait ends",
+    "Rien à installer pour l'instant": "Nothing to install for now",
+    "%d app attend la fin du délai.": "%d app is waiting for the delay to end.",
+    "%d apps attendent la fin du délai.": "%d apps are waiting for the delay to end.",
+    "Pas encore mis à jour, car leur version est récente : %@": "Not upgraded yet because their version is recent: %@",
+    "%@ %@ (attend jusqu'au %@)": "%@ %@ (waiting until %@)",
+    "Mis à jour sans attendre davantage, car leurs versions se suivent de trop près depuis 7 jours : %@":
+        "Upgraded without waiting any longer, because their versions have been coming too close together for 7 days: %@",
+
     // Confier des apps à Homebrew
     "À confier": "To Adopt",
     "%d app à confier à Homebrew": "%d app Homebrew can adopt",

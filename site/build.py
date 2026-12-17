@@ -162,7 +162,8 @@ def command_html(cmd):
 
 def french_spacing(value):
     """Espaces insécables du français : la ponctuation haute et les guillemets ne passent
-    jamais seuls à la ligne (fine avant ? ! ;, insécable avant : et dans « »)."""
+    jamais seuls à la ligne (fine avant ? ! ;, insécable avant : et dans « »), ni une durée
+    coupée en deux (« 3 jours »)."""
     if isinstance(value, dict):
         return {k: french_spacing(v) for k, v in value.items()}
     if isinstance(value, list):
@@ -174,6 +175,7 @@ def french_spacing(value):
     for i in range(0, len(parts), 2):
         part = re.sub(r" ([?!;])", "\u202f\\1", parts[i])
         part = re.sub(r" ([:»])", "\u00a0\\1", part)
+        part = re.sub(r"(\d) (h|heures?|jours?)\b", "\\1\u00a0\\2", part)
         parts[i] = part.replace("« ", "«\u00a0")
     return "".join(parts)
 
@@ -576,6 +578,12 @@ def build_pages(texts, guides, compare_data, ctx_common, tpl):
             if "guide" in item:
                 g = guides[item["guide"]][lang]
                 item["more"] = {"url": g["path"], "name": g["h1"]}
+                # Une section précise du guide : son titre, et son ancre.
+                if "section" in item:
+                    title = item["section"]
+                    if f"## {title}\n" not in g["body"]:
+                        sys.exit(f"Section introuvable dans le guide {item['guide']} ({lang}) : {title}")
+                    item["more"] = {"url": f"{g['path']}#{slugify(title)}", "name": title}
             faq.append(item)
         faq_ld = {
             "@context": "https://schema.org",

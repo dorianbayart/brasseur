@@ -141,6 +141,15 @@ struct SettingsView: View {
                     Text(tr("Mettre à jour automatiquement les paquets non utilisés"))
                     Text(tr("Sauf les paquets ignorés, épinglés ou qui demandent le mot de passe administrateur."))
                 }
+                Picker(selection: $model.releaseDelay) {
+                    ForEach(ReleaseDelay.allCases) { Text($0.label).tag($0) }
+                } label: {
+                    Text(tr("Attendre avant de mettre à jour une app"))
+                    Text(model.releaseDelay == .none
+                         ? tr("Vous recevez les corrections de sécurité au plus tôt, mais aussi une version infectée si personne ne l'a encore repérée.")
+                         : tr("Ce délai laisse le temps de repérer et de retirer une version infectée. En contrepartie, les corrections de sécurité urgentes arrivent plus tard. Pour ne pas attendre, cliquez sur « Mettre à jour maintenant »."))
+                }
+                .pickerStyle(.segmented)
                 Toggle(isOn: $model.quitAndRelaunch) {
                     Text(tr("Fermer puis relancer les apps ouvertes"))
                     Text(tr("Brasseur vous demande toujours avant de fermer une app. Option désactivée : les apps ouvertes ne sont pas mises à jour."))

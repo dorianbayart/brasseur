@@ -48,6 +48,8 @@ or turned off there.
   in place.
 - **Asks before using the administrator password:** apps installed from a `.pkg` are never
   upgraded automatically. The password is asked when you click, then forgotten.
+- **Can wait before upgrading an app:** 24 hours or 3 days after a version comes out, to
+  lower the risk of installing a compromised one. Off by default.
 - **A full Homebrew GUI:** updates, installed packages, search, install, uninstall,
   `brew cleanup`, `brew autoremove`, `brew doctor`, and the live output of every command.
 - **Light and private:** low priority, one download at a time, no account, no analytics,
@@ -89,6 +91,20 @@ ignored, or protected by the administrator password:
   prompt. A cask that turns out to need one is remembered and left to you;
 - never while the Mac is asleep. A failed upgrade is retried after 6 hours, or after 15
   minutes if the download was cut off.
+
+**Waiting before upgrading an app.** A compromised version of an app is often spotted and
+pulled within a few days. In the settings, you can make Brasseur wait 24 hours or 3 days
+after a version comes out. The downside: urgent security fixes arrive later too. To skip
+the wait for an app, click **Upgrade Now**.
+
+- The delay counts from the release, not from the moment Brasseur finds it. The date comes
+  from the cask's public history on GitHub, or from the tap's own history on your Mac.
+- Every new version waits in turn. If an app releases versions so often that none gets
+  through the delay, Brasseur installs the latest one after 7 days.
+- Formulae never wait: that's where urgent fixes matter most, and Homebrew reviews and
+  builds the ones in its official repository.
+- The delay is no guarantee: a compromised version can go unnoticed for longer, and
+  an app that updates itself (Chrome, Slack…) may do so without waiting for Brasseur.
 
 **Keeping running programs safe.** Formulae in use, and their dependencies, keep their
 old version on disk: they are passed to `HOMEBREW_NO_CLEANUP_FORMULAE`, so neither the

@@ -186,13 +186,14 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     /// un paquet mis à jour reste en place, avec sa pastille verte, jusqu'à la fermeture du menu.
     private func syncMenu() {
         let pending = model.pendingPackages
+        let listed = pending + model.waitingPackages
         var shown: [MenuPackage] = store.packages.compactMap { row in
             guard let now = model.installedPackage(row.package.kind, row.package.name), !model.isIgnored(now) else { return nil }
             var package = now
             if !now.outdated { package.latestVersion = row.package.latestVersion }
             return MenuPackage(package: package, tags: tags(now))
         }
-        for p in pending where shown.count < Self.maxRows && !shown.contains(where: { $0.id == p.id }) {
+        for p in listed where shown.count < Self.maxRows && !shown.contains(where: { $0.id == p.id }) {
             shown.append(MenuPackage(package: p, tags: tags(p)))
         }
         if store.packages != shown { store.packages = shown }
@@ -205,11 +206,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             let row = rows[package.id] ?? addRow(package)
             row.isEnabled = package.isSelectable
             let p = package.package
-            row.toolTip = [p.versionChange, p.usageDescription].filter { !$0.isEmpty }.joined(separator: "\n")
+            row.toolTip = [p.versionChange, p.usageDescription, model.waits[p.id]?.help ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
         }
 
         let busy = model.isBusy, card = store.card
-        let hiddenCount = pending.filter { p in !shown.contains { $0.id == p.id } }.count
+        let hiddenCount = listed.filter { p in !shown.contains { $0.id == p.id } }.count
         moreItem.isHidden = hiddenCount == 0
         moreItem.title = trn(hiddenCount, "… et %d autre", "… et %d autres")
         cardItem.isEnabled = card.action != nil
@@ -272,6 +273,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         if model.queuedIDs.contains(p.id) { return [.queued] }
         // Mêmes étiquettes que dans la fenêtre, pour savoir pourquoi un paquet n'est pas mis à jour seul.
         var tags: [MenuPackage.Tag] = model.failedPackages.contains { $0.id == p.id } ? [.failed] : []
+        // Seule : « utilisé » ou « admin » ne compteront qu'une fois l'attente finie.
+        if let wait = model.waits[p.id] { return tags + [.waiting(wait.remaining)] }
         if p.inUse { tags.append(.inUse) }
         if p.needsAdmin { tags.append(.admin) }
         return tags
@@ -302,7 +305,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         case .check: model.checkForUpdates()
         case .stop: model.cancelAll()
         case .upgradeAll: upgrade(.all, packages: model.pendingPackages)
-        case .retry(let ids): upgrade(.ids(ids), packages: model.pendingPackages.filter { ids.contains($0.id) })
+        case .retry(let ids): upgrade(.ids(ids), packages: model.failedPackages)
         }
     }
 

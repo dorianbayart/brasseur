@@ -40,7 +40,7 @@ facts = "Free and open source · macOS 15 or later · Apple silicon · English a
 hero = "Brasseur, Homebrew on autopilot: the window listing Homebrew updates and the Brasseur menu in the macOS menu bar"
 updates = "Brasseur window listing the available Homebrew updates for apps and formulae, with “in use” badges"
 menu = "Brasseur menu in the macOS menu bar during a Homebrew upgrade: a beer mug filling up, and the status of each package"
-settings = "Brasseur settings: automatic Homebrew update checks, automatic upgrades, quit and relaunch open apps, restart brew services"
+settings = "Brasseur settings: automatic Homebrew update checks, automatic upgrades, delay before upgrading an app, quit and relaunch open apps, restart brew services"
 installed = "Brasseur list of installed Homebrew packages, with the version and size of each formula and cask"
 search = "Searching Homebrew formulae and casks in Brasseur, with the package details and the Install button"
 og = "Brasseur, Homebrew on autopilot: a macOS menu bar app that updates Homebrew automatically"
@@ -97,6 +97,7 @@ items = [
   "**Pending updates** counted in the menu bar, with an optional Dock badge and notifications.",
   "**Apps that need the administrator password** (installed from a `.pkg`) are never upgraded on their own: the password is asked when you click.",
   "**Pinned or ignored packages** (`brew pin`, or a right-click) are left out of bulk upgrades.",
+  "**A delay before upgrading an app**, if you want one: 24 hours or 3 days after its release, to lower the risk of installing a compromised version.",
   "**A full Homebrew GUI:** updates, installed packages, search, install, uninstall, `brew doctor` and the live log.",
   "**A few clear settings:** check frequency, automatic upgrades, open apps, services, launch at login.",
 ]
@@ -106,7 +107,7 @@ title = "Light and private"
 items = [
   "**Low priority** (`taskpolicy`), one download at a time.",
   "**Pauses** while offline or asleep, and retries a failed upgrade later.",
-  "**No account, no analytics, no server:** only package icons, from their websites, and Homebrew's public list of apps are downloaded.",
+  "**No account, no analytics, no server:** only package icons, from their websites, and Homebrew's public list of apps are downloaded. If you choose a delay, Brasseur also asks GitHub when the new versions came out.",
   "**Free software** under the [AGPL-3.0 license](https://github.com/dorianbayart/brasseur/blob/main/LICENSE), in English and French.",
 ]
 
@@ -201,6 +202,15 @@ a = [
 ]
 
 [[faq.items]]
+q = "What if the new version of an app is compromised?"
+guide = "update-homebrew-automatically"
+section = "Upgrade right away, or wait a little?"
+a = [
+  "A compromised version is often spotted and pulled within a few days. In the settings, you can make Brasseur wait 24 hours or 3 days after a version comes out. The downside: urgent security fixes arrive later. To skip the wait, click **Upgrade Now** next to the app.",
+  "It's not a guarantee, and an app that updates itself, like Chrome or Slack, may do so without waiting for Brasseur.",
+]
+
+[[faq.items]]
 q = "Is there a Homebrew GUI for macOS 15 Sequoia?"
 a = [
   "Yes: Brasseur runs on macOS 15 Sequoia and later, with a native window to browse, search, install, upgrade and uninstall packages. But you'll rarely need to open it: updates happen on their own.",
@@ -215,7 +225,7 @@ a = [
 [[faq.items]]
 q = "Does Brasseur collect any data?"
 a = [
-  "No. No account, no analytics, no server. Brasseur only downloads package icons from their websites and Homebrew's public list of apps. This website has no cookies or analytics either.",
+  "No. No account, no analytics, no server. Brasseur only downloads package icons from their websites and Homebrew's public list of apps. If you choose to wait before upgrading apps, it also asks GitHub when their new versions came out. This website has no cookies or analytics either.",
 ]
 
 [[faq.items]]

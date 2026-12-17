@@ -38,6 +38,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var upgradeFailure: UpgradeFailure?
     /// Apps installées sans Homebrew, qu'il pourrait gérer (y compris celles qu'on ne veut plus voir proposées).
     @Published private var handoverFound: [HandoverApp] = [] { didSet { publishHasHandover() } }
+    /// Apps en retard dont la version est trop récente pour le délai choisi.
+    @Published private(set) var waits: [String: ReleaseWait] = [:]
 
     // MARK: Réglages (persistés)
 
@@ -46,6 +48,17 @@ final class AppModel: ObservableObject {
     @Published var restartServices: Bool { didSet { defaults.set(restartServices, forKey: Keys.restartServices) } }
     @Published var autoUpgrade: Bool {
         didSet { defaults.set(autoUpgrade, forKey: Keys.autoUpgrade); if autoUpgrade { maybeAutoUpgrade() } }
+    }
+    @Published var releaseDelay: ReleaseDelay {
+        didSet {
+            guard releaseDelay != oldValue else { return }
+            defaults.set(releaseDelay.rawValue, forKey: Keys.releaseDelay)
+            updateWaits()
+            Task {
+                await self.refreshReleaseDates()
+                self.announcePending(notify: false)
+            }
+        }
     }
     @Published var quitAndRelaunch: Bool { didSet { defaults.set(quitAndRelaunch, forKey: Keys.quitRelaunch) } }
     @Published var notifyNewUpdates: Bool {
@@ -59,7 +72,7 @@ final class AppModel: ObservableObject {
     @Published var amberMug: Bool { didSet { defaults.set(amberMug, forKey: Keys.amberMug) } }
     @Published var openWindowAtLaunch: Bool { didSet { defaults.set(openWindowAtLaunch, forKey: Keys.openAtLaunch) } }
     @Published private(set) var ignored: Set<String> {
-        didSet { defaults.set(Array(ignored), forKey: Keys.ignored); updateBadge() }
+        didSet { defaults.set(Array(ignored), forKey: Keys.ignored); updateWaits() }
     }
     /// Apps à ne plus proposer de confier à Homebrew : identifiant de l'app, et son nom pour les réglages.
     @Published private(set) var handoverIgnored: [String: String] {
@@ -85,6 +98,7 @@ final class AppModel: ObservableObject {
         static let autoUpgrade = "autoUpgrade", lastCleanup = "lastCleanup", selfUpdateAttempt = "selfUpdateAttempt"
         static let dock = "showInDock", openAtLaunch = "openWindowAtLaunch", ignored = "ignored", lastCheck = "lastCheck"
         static let amberMug = "amberMenuBarMug", handoverIgnored = "handoverIgnored"
+        static let releaseDelay = "releaseDelayHours", releaseRecords = "releaseRecords"
     }
 
     private let defaults = UserDefaults.standard
@@ -103,6 +117,19 @@ final class AppModel: ObservableObject {
     private var autoRetryAt: [String: Date] = [:]
     /// Mise à jour automatique reportée car le Mac est en veille : noté une fois au journal par veille.
     private var deferredWhileAsleep = false
+    /// Dates de sortie des apps en retard.
+    private var releases: ReleaseRecords {
+        didSet { if releases != oldValue { defaults.set(try? JSONEncoder().encode(releases), forKey: Keys.releaseRecords) } }
+    }
+    private var releaseTask: Task<Void, Never>?
+    /// Mises à jour à faire déjà annoncées, ou vues au lancement ; nil avant la première lecture des paquets.
+    private var announced: Set<String>?
+    /// Historique illisible : pas de nouvelle demande pour cette app avant cette date.
+    private var releaseRetryAt: [String: Date] = [:]
+    /// La dernière lecture des paquets donne toutes les apps en retard.
+    private var outdatedKnown = false
+    /// Fin d'attente déjà notée au journal, par app.
+    private var loggedWaits: [String: Date] = [:]
     private var started = false
     private var pathMonitor: NWPathMonitor?
     private var timers: [Timer] = []
@@ -129,6 +156,8 @@ final class AppModel: ObservableObject {
         ignored = Set(defaults.stringArray(forKey: Keys.ignored) ?? [])
         handoverIgnored = defaults.dictionary(forKey: Keys.handoverIgnored) as? [String: String] ?? [:]
         lastCheck = defaults.object(forKey: Keys.lastCheck) as? Date
+        releaseDelay = ReleaseDelay(rawValue: defaults.integer(forKey: Keys.releaseDelay)) ?? .none
+        releases = defaults.data(forKey: Keys.releaseRecords).flatMap { try? JSONDecoder().decode(ReleaseRecords.self, from: $0) } ?? .init()
     }
 
     // MARK: Données dérivées
@@ -137,9 +166,23 @@ final class AppModel: ObservableObject {
         packages.filter(\.outdated)
     }
 
-    /// Paquets concernés par les mises à jour groupées (ni ignorés, ni épinglés).
-    var pendingPackages: [BrewPackage] {
+    /// Paquets en retard, ni ignorés ni épinglés.
+    private var wantedPackages: [BrewPackage] {
         outdatedPackages.filter { !ignored.contains($0.id) && !$0.pinned }
+    }
+
+    /// Paquets concernés par les mises à jour groupées : ceux-là, sauf les apps qui attendent la fin du délai.
+    var pendingPackages: [BrewPackage] { wantedPackages.filter { waits[$0.id] == nil } }
+    var waitingPackages: [BrewPackage] { wantedPackages.filter { waits[$0.id] != nil } }
+
+    /// Titre quand il n'y a rien à installer : avec une app en attente, « Tout est à jour » serait faux.
+    var nothingToInstallTitle: String {
+        waitingPackages.isEmpty ? tr("Tout est à jour") : tr("Rien à installer pour l'instant")
+    }
+    /// « 2 apps attendent la fin du délai. », ou nil si aucune n'attend.
+    var waitingSummary: String? {
+        let count = waitingPackages.count
+        return count == 0 ? nil : trn(count, "%d app attend la fin du délai.", "%d apps attendent la fin du délai.")
     }
 
     var pendingCount: Int { pendingPackages.count }
@@ -147,7 +190,8 @@ final class AppModel: ObservableObject {
     /// Paquets en échec qui attendent encore leur mise à jour.
     var failedPackages: [BrewPackage] {
         guard let upgradeFailure else { return [] }
-        return pendingPackages.filter { upgradeFailure.ids.contains($0.id) }
+        // Une app en attente peut avoir échoué après « Mettre à jour maintenant ».
+        return wantedPackages.filter { upgradeFailure.versions[$0.id] == $0.latestVersion }
     }
 
     /// Ce que la mise à jour automatique peut traiter sans risque : rien d'utilisé,
@@ -220,6 +264,7 @@ final class AppModel: ObservableObject {
             Task { @MainActor in
                 self?.scheduleTick()
                 self?.maybeAutoCleanup()
+                await self?.releaseTick()
             }
         }
         tick.tolerance = 20
@@ -311,7 +356,7 @@ final class AppModel: ObservableObject {
         }
         deferredWhileAsleep = false
         lastAutoRun = Date()
-        if let selfUpdate { startSelfUpdate(selfUpdate) } else { upgrade(.automatic) }
+        if let selfUpdate { startSelfUpdate(selfUpdate, automatic: true) } else { upgrade(.automatic) }
     }
 
     // MARK: Mise à jour de Brasseur lui-même
@@ -337,9 +382,12 @@ final class AppModel: ObservableObject {
     }
 
     /// Ferme Brasseur, le met à jour avec brew, puis le relance (voir BrewRunner.launchSelfUpgrade).
-    func startSelfUpdate(_ p: BrewPackage) {
+    func startSelfUpdate(_ p: BrewPackage, automatic: Bool = false) {
         enqueue(tr("Mise à jour de Brasseur")) {
             guard let runner = self.runner, let log = Self.selfUpdateLog else { return }
+            if automatic, self.releaseDelay != .none {
+                guard await self.reload(priority: .background), self.pendingPackages.contains(where: self.isSelf) else { return }
+            }
             try? FileManager.default.createDirectory(at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
             // Noté avant : en cas d'échec, pas de nouvel essai avant 6 h, même après la relance.
             self.defaults.set(Date(), forKey: Keys.selfUpdateAttempt)
@@ -381,7 +429,6 @@ final class AppModel: ObservableObject {
     private func performCheck(automatic: Bool) async {
         guard let runner else { return }
         lastAttempt = Date()
-        let before = Set(pendingPackages.map(\.id))
         if !isOnline {
             lastAttemptFailed = true
             lastCheckError = tr("Hors ligne")
@@ -401,16 +448,111 @@ final class AppModel: ObservableObject {
             }
         }
         await reload(priority: automatic ? .background : .utility)
-        if automatic, notifyNewUpdates {
-            let fresh = pendingPackages.filter { !before.contains($0.id) }
-            if !fresh.isEmpty { notify(fresh) }
+        Task {
+            await refreshReleaseDates()
+            announcePending(notify: automatic)
+            maybeAutoUpgrade()
         }
+    }
+
+    /// Prévient des mises à jour à faire dont on n'a pas encore parlé : trouvées à l'instant, ou dont l'attente se termine.
+    private func announcePending(notify wanted: Bool = true) {
+        let fresh = pendingPackages.filter { announced?.contains($0.id) == false }
+        if wanted, notifyNewUpdates, !fresh.isEmpty { notify(fresh) }
+        announced = Set(pendingPackages.map(\.id))
+    }
+
+    // MARK: Délai avant la mise à jour des apps
+
+    /// Recalcule les attentes à partir des dates déjà connues, et le badge qui en dépend.
+    /// - Parameter checked: la recherche de mises à jour dont les paquets viennent d'être lus.
+    private func updateWaits(checked: Date? = nil) {
+        defer { updateBadge() }
+        let now = Date()
+        // Sans délai, rien n'est suivi ni demandé.
+        if releaseDelay == .none {
+            releases = ReleaseRecords()
+        } else {
+            releases.track(wantedPackages.filter { $0.kind == .cask }, checked: checked, complete: outdatedKnown, now: now)
+        }
+        let next = releases.waits(delay: releaseDelay, now: now)
+        if next != waits { waits = next }
+    }
+
+    /// Demande les dates de sortie qui manquent, puis note les attentes au journal. Hors de la file de brew :
+    /// en attendant les dates, les apps attendent depuis leur détection.
+    private func refreshReleaseDates() async {
+        if let releaseTask { return await releaseTask.value }
+        let task = Task { @MainActor in
+            defer { releaseTask = nil }
+            await fetchReleaseDates()
+            logWaits()
+        }
+        releaseTask = task
+        await task.value
+    }
+
+    /// Une demande par version, une app après l'autre, et seulement si l'app attend : sinon, sa date ne changerait rien.
+    private func fetchReleaseDates() async {
+        let missing = waitingPackages.filter {
+            releases[$0.id]?.published == nil && Date() >= releaseRetryAt[$0.id] ?? .distantPast
+        }
+        guard let runner, isOnline, !missing.isEmpty else { return }
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 15
+        let session = URLSession(configuration: config)
+        defer { session.finishTasksAndInvalidate() }
+        var found: [(cask: BrewPackage, history: ReleaseHistory)] = []
+        let retry = Date().addingTimeInterval(15 * 60)
+        for (index, cask) in missing.enumerated() {
+            do {
+                if let history = try await ReleaseDates.history(of: cask, prefix: runner.prefix, session: session) {
+                    found.append((cask, history))
+                } else {
+                    releaseRetryAt[cask.id] = retry
+                }
+            } catch {
+                // Les dates des taps tiers sont déjà sur le Mac.
+                let offline = missing[index...].filter { $0.tap == "homebrew/cask" }
+                for cask in offline { releaseRetryAt[cask.id] = retry }
+                break
+            }
+        }
+        var records = releases
+        for item in found { records.read(item.history, for: item.cask) }
+        releases = records
+        updateWaits()
+    }
+
+    /// Chaque minute : le temps restant diminue, des attentes se terminent.
+    private func releaseTick() async {
+        guard !waits.isEmpty else { return }
+        updateWaits()
+        await refreshReleaseDates()
+        announcePending()
+        maybeAutoUpgrade()
+    }
+
+    /// Dit au journal quelles apps attendent et jusqu'à quand, une fois par date.
+    private func logWaits() {
+        let fresh = waitingPackages.filter { loggedWaits[$0.id] != waits[$0.id]?.end }
+        if !fresh.isEmpty { appendLog(.info, waitsDescription(fresh)) }
+        loggedWaits = waits.mapValues(\.end)
+    }
+
+    private func waitsDescription(_ list: [BrewPackage]) -> String {
+        tr("Pas encore mis à jour, car leur version est récente : %@", list.compactMap { p in
+            waits[p.id].map { tr("%@ %@ (attend jusqu'au %@)", p.title, p.shortVersions.latest, exactDate($0.end)) }
+        }.joined(separator: ", "))
     }
 
     // MARK: Chargement
 
-    func reload(priority: BrewRunner.Priority = .utility) async {
-        guard let runner else { return }
+    /// - Returns: false si la liste n'a pas pu être lue : celle d'avant est gardée.
+    @discardableResult
+    func reload(priority: BrewRunner.Priority = .utility) async -> Bool {
+        guard let runner else { return false }
+        let checked = lastCheck
         async let info = runner.run(["info", "--json=v2", "--installed"], timeout: 180, priority: priority)
         async let outdated = runner.run(["outdated", "--json=v2", "--greedy"], timeout: 180, priority: priority)
         async let services = runner.run(["services", "list", "--json"], timeout: 60, priority: priority)
@@ -418,7 +560,7 @@ final class AppModel: ObservableObject {
         guard i.ok else {
             loadError = tr("Brasseur n'arrive pas à lire la liste des paquets installés : %@", i.failureSummary)
             appendLog(.error, loadError!)
-            return
+            return false
         }
         let infoData = i.stdout
         let outdatedData = o.ok || !o.stdout.isEmpty ? o.stdout : nil
@@ -442,11 +584,16 @@ final class AppModel: ObservableObject {
             computeMissingSizes()
             loaded = true
             loadError = nil
-            updateBadge()
+            outdatedKnown = BrewParser.canRead(outdated: outdatedData)
+            updateWaits(checked: checked)
+            let pending = Set(pendingPackages.map(\.id))
+            announced = announced?.intersection(pending) ?? pending
             refreshHandover()
+            return true
         case .failure(let error):
             loadError = tr("brew a répondu dans un format que Brasseur ne comprend pas : %@", error.localizedDescription)
             appendLog(.error, loadError!)
+            return false
         }
     }
 
@@ -527,6 +674,14 @@ final class AppModel: ObservableObject {
         case all
         case allExceptInUse
         case automatic
+
+        /// Choisis par Brasseur et non par la personne : les apps qui attendent la fin du délai n'y sont pas.
+        var isBulk: Bool {
+            switch self {
+            case .ids, .idsExceptInUse: return false
+            case .all, .allExceptInUse, .automatic: return true
+            }
+        }
     }
 
     /// Ce que la mise à jour fait à un paquet utilisé.
@@ -620,6 +775,11 @@ final class AppModel: ObservableObject {
             fail(tr("Pas de connexion réseau : impossible de télécharger les mises à jour."))
             return
         }
+        // brew installe la version qu'il connaît à cet instant : un `brew update` lancé dans un terminal a pu en
+        // apporter une plus récente, qui doit attendre à son tour.
+        if selection.isBulk, releaseDelay != .none, resolve(selection).contains(where: { $0.kind == .cask }) {
+            guard await reload() else { return }
+        }
         refreshUsage()
         var list = resolve(selection).filter { !excluded.contains($0.id) }
         // L'accord vaut pour ce que la confirmation a montré : un paquet utilisé depuis (app ouverte pendant
@@ -656,6 +816,15 @@ final class AppModel: ObservableObject {
                                    admin.map(\.title).joined(separator: ", ")))
             }
         }
+        if selection.isBulk {
+            // La mise à jour automatique les a déjà notées quand leur attente a commencé.
+            if !isAutomatic, !waitingPackages.isEmpty { appendLog(.info, waitsDescription(waitingPackages)) }
+            let overdue = list.filter { releases.isCutShort($0.id, delay: releaseDelay, now: Date()) }
+            if !overdue.isEmpty {
+                appendLog(.info, tr("Mis à jour sans attendre davantage, car leurs versions se suivent de trop près depuis 7 jours : %@",
+                                    overdue.map(\.title).joined(separator: ", ")))
+            }
+        }
         guard !list.isEmpty else {
             appendLog(.info, tr("Rien à mettre à jour."))
             return
@@ -665,7 +834,7 @@ final class AppModel: ObservableObject {
         // Brasseur lui-même n'y est pas : il se met à jour une fois fermé.
         progress = UpgradeProgress(list.filter { !isSelf($0) })
         defer { progress = nil }
-        if let upgradeFailure, !upgradeFailure.ids.isDisjoint(with: list.map(\.id)) { self.upgradeFailure = nil }
+        if let upgradeFailure, list.contains(where: { upgradeFailure.versions[$0.id] != nil }) { self.upgradeFailure = nil }
 
         let gen = generation
         var failures: [String] = []
@@ -785,7 +954,7 @@ final class AppModel: ObservableObject {
         if !failedNames.isEmpty, gen == generation {
             let failed = list.filter { failedNames.contains($0.name) }
             let cut = failedNames.isSubset(of: cutDownloads)
-            upgradeFailure = UpgradeFailure(ids: Set(failed.map(\.id)), downloadCut: cut,
+            upgradeFailure = UpgradeFailure(versions: Dictionary(failed.map { ($0.id, $0.latestVersion) }) { $1 }, downloadCut: cut,
                                             retryAt: isAutomatic ? Date().addingTimeInterval(cut ? 15 * 60 : 6 * 3600) : nil)
         }
         if isAutomatic {

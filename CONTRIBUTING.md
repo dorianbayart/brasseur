@@ -35,6 +35,8 @@ administrator password, and apps that could be handed over to Homebrew.
 | `Sources/Brasseur/BrewRunner.swift` | Runs `brew` (environment, low priority, password, cancellation) |
 | `Sources/Brasseur/BrewJSON.swift` | Parses brew's JSON output |
 | `Sources/Brasseur/Handover.swift` | Finds the apps installed without Homebrew that it could manage |
+| `Sources/Brasseur/ReleaseDelay.swift` | How long an app waits before its upgrade (no network, no clock) |
+| `Sources/Brasseur/ReleaseDates.swift` | Reads when a cask's versions came out, on GitHub or in its tap |
 | `Sources/Brasseur/ProcessScanner.swift` | Finds the packages in use from running processes |
 | `Sources/Brasseur/MainView.swift` and the other views | The window, search, package details, log and settings |
 | `Sources/Brasseur/StatusItem.swift` | The menu bar icon and its menu |
@@ -44,6 +46,7 @@ administrator password, and apps that could be handed over to Homebrew.
 | `Sources/Brasseur/AdminPassword.swift` | The administrator password prompt (`sudo -A`) |
 | `Sources/Brasseur/Localization.swift` | Every interface text, in French and English |
 | `Sources/Brasseur/SelfTest.swift` | `--selftest` |
+| `Sources/Brasseur/ReleaseDelayTest.swift` | `--selftest --delay-test` |
 | `scripts/` | Build script and icon generator |
 | `site/` | The website, https://brasseur.0xdba.dev/ |
 | `docs/images/` | Screenshots: French in `docs/images/`, English in `docs/images/en/`. Directory badges in `docs/images/badges/` |

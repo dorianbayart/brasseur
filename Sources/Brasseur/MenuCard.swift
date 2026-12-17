@@ -98,7 +98,8 @@ struct CardState: Equatable {
                 title = trn(count, "%d mise à jour disponible", "%d mises à jour disponibles")
                 action = .upgradeAll
             } else {
-                title = tr("Tout est à jour")
+                title = model.nothingToInstallTitle
+                if let waiting = model.waitingSummary { detail = waiting }
                 tone = .upToDate
                 mug.level = 1
                 action = .check
@@ -109,12 +110,19 @@ struct CardState: Equatable {
 
 /// Une ligne de paquet du menu.
 struct MenuPackage: Identifiable, Equatable {
-    enum Tag: Equatable { case queued, running, done, failed, inUse, admin }
+    enum Tag: Equatable {
+        case queued, running, done, failed, inUse, admin
+        /// Attend la fin du délai (« dans 2 jours »).
+        case waiting(String)
+        /// Cette app, une fois la ligne choisie : le clic passe outre le délai.
+        case upgradeNow
+    }
     var package: BrewPackage
     var tags: [Tag]
     var id: String { package.id }
     /// Un clic ne fait rien sur un paquet déjà à jour, en cours ou dans la file.
     var isSelectable: Bool { !tags.contains { $0 == .done || $0 == .running || $0 == .queued } }
+    var isWaiting: Bool { tags.contains { if case .waiting = $0 { true } else { false } } }
 }
 
 /// Contenu vivant du menu : les vues se mettent à jour pendant qu'il est ouvert.
@@ -230,15 +238,21 @@ struct MenuPackageRow: View {
     var body: some View {
         if let item = store.packages.first(where: { $0.id == id }) {
             let selected = store.highlighted == id && item.isSelectable
+            let skipsWait = selected && item.isWaiting
             HStack(spacing: 6) {
                 PackageIcon(kind: item.package.kind, appPath: item.package.appPaths.first,
                             homepage: item.package.homepage, size: 16)
                 Text(item.package.title).lineLimit(1).truncationMode(.middle).layoutPriority(1)
-                Text(item.package.shortVersions.latest)
-                    .monospacedDigit().lineLimit(1)
-                    .foregroundStyle(selected ? Color.white.opacity(0.85) : Color.secondary)
+                // Sans la version, qui serait coupée : elle est dans l'info-bulle.
+                if !skipsWait {
+                    Text(item.package.shortVersions.latest)
+                        .monospacedDigit().lineLimit(1)
+                        .foregroundStyle(selected ? Color.white.opacity(0.85) : Color.secondary)
+                }
                 Spacer(minLength: 8)
-                ForEach(Array(item.tags.enumerated()), id: \.offset) { MenuTag(tag: $1, selected: selected) }
+                ForEach(Array((skipsWait ? [.upgradeNow] : item.tags).enumerated()), id: \.offset) {
+                    MenuTag(tag: $1, selected: selected)
+                }
             }
             .font(.system(size: NSFont.menuFont(ofSize: 0).pointSize))
             .foregroundStyle(selected ? Color.white : Color.primary)
@@ -282,6 +296,8 @@ private struct MenuTag: View {
         case .failed: return (tr("échec"), "exclamationmark.triangle", .problem)
         case .inUse: return (tr("utilisé"), nil, .running)
         case .admin: return (tr("admin"), "lock", .neutral)
+        case .waiting(let remaining): return (remaining, "hourglass", .neutral)
+        case .upgradeNow: return (tr("Mettre à jour maintenant"), nil, .neutral)
         }
     }
 }
