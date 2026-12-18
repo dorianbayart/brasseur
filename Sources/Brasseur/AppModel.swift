@@ -70,6 +70,8 @@ final class AppModel: ObservableObject {
     @Published var showInDock: Bool { didSet { defaults.set(showInDock, forKey: Keys.dock); applyDockPolicy() } }
     /// Chope de la barre des menus : ambrée, ou de la couleur des autres icônes.
     @Published var amberMug: Bool { didSet { defaults.set(amberMug, forKey: Keys.amberMug) } }
+    /// Couleur de la pastille du nombre de mises à jour, sur la chope et sur l'icône du Dock.
+    @Published var badgeColor: BadgeColor { didSet { defaults.set(badgeColor.rawValue, forKey: Keys.badgeColor) } }
     @Published var openWindowAtLaunch: Bool { didSet { defaults.set(openWindowAtLaunch, forKey: Keys.openAtLaunch) } }
     @Published private(set) var ignored: Set<String> {
         didSet { defaults.set(Array(ignored), forKey: Keys.ignored); updateWaits() }
@@ -98,6 +100,7 @@ final class AppModel: ObservableObject {
         static let autoUpgrade = "autoUpgrade", lastCleanup = "lastCleanup", selfUpdateAttempt = "selfUpdateAttempt"
         static let dock = "showInDock", openAtLaunch = "openWindowAtLaunch", ignored = "ignored", lastCheck = "lastCheck"
         static let amberMug = "amberMenuBarMug", handoverIgnored = "handoverIgnored"
+        static let badgeColor = "updateBadgeColor"
         static let releaseDelay = "releaseDelayHours", releaseRecords = "releaseRecords"
     }
 
@@ -141,7 +144,7 @@ final class AppModel: ObservableObject {
         defaults.register(defaults: [
             Keys.interval: CheckInterval.fourHours.rawValue, Keys.autoCheck: true, Keys.restartServices: true,
             Keys.quitRelaunch: true, Keys.notify: false, Keys.autoUpgrade: true, Keys.dock: true, Keys.openAtLaunch: true,
-            Keys.amberMug: true,
+            Keys.amberMug: true, Keys.badgeColor: BadgeColor.red.rawValue,
         ])
         learnedAdmin = Set(defaults.stringArray(forKey: Keys.learnedAdmin) ?? [])
         checkInterval = CheckInterval(savedHours: defaults.double(forKey: Keys.interval))
@@ -152,6 +155,7 @@ final class AppModel: ObservableObject {
         notifyNewUpdates = defaults.bool(forKey: Keys.notify)
         showInDock = defaults.bool(forKey: Keys.dock)
         amberMug = defaults.bool(forKey: Keys.amberMug)
+        badgeColor = BadgeColor(rawValue: defaults.string(forKey: Keys.badgeColor) ?? "") ?? .red
         openWindowAtLaunch = defaults.bool(forKey: Keys.openAtLaunch)
         ignored = Set(defaults.stringArray(forKey: Keys.ignored) ?? [])
         handoverIgnored = defaults.dictionary(forKey: Keys.handoverIgnored) as? [String: String] ?? [:]
@@ -463,10 +467,9 @@ final class AppModel: ObservableObject {
 
     // MARK: Délai avant la mise à jour des apps
 
-    /// Recalcule les attentes à partir des dates déjà connues, et le badge qui en dépend.
+    /// Recalcule les attentes à partir des dates déjà connues.
     /// - Parameter checked: la recherche de mises à jour dont les paquets viennent d'être lus.
     private func updateWaits(checked: Date? = nil) {
-        defer { updateBadge() }
         let now = Date()
         // Sans délai, rien n'est suivi ni demandé.
         if releaseDelay == .none {
@@ -1522,16 +1525,11 @@ final class AppModel: ObservableObject {
         appendLog(.error, message)
     }
 
-    // MARK: Dock, badge, notifications, ouverture de session
+    // MARK: Dock, notifications, ouverture de session
 
-    private func updateBadge() {
-        let count = pendingCount
-        NSApp?.dockTile.badgeLabel = count > 0 ? "\(count)" : nil
-    }
-
+    /// La pastille de l'icône du Dock est tenue par DockTileController.
     func applyDockPolicy() {
         NSApp?.setActivationPolicy(showInDock ? .regular : .accessory)
-        updateBadge()
     }
 
     var launchAtLogin: Bool {

@@ -360,6 +360,10 @@ private let englishStrings: [String: String] = [
     "Chope de la barre des menus": "Menu bar mug",
     "Ambrée": "Amber",
     "Monochrome": "Monochrome",
+    "Le nombre de mises à jour, sur la chope de la barre des menus et sur l'icône du Dock.":
+        "The number of updates, on the menu bar mug and on the Dock icon.",
+    "Couleur de la pastille": "Badge color",
+    "Rouge": "Red",
     "Ouvrir la fenêtre au lancement": "Open the window at launch",
     "Lancer à l'ouverture de session": "Launch at login",
     "Paquets ignorés": "Ignored packages",
