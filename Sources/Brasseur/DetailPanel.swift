@@ -86,6 +86,10 @@ struct PackageInspector: View {
                     if !deps.isEmpty {
                         InspectorField(tr("Dépendances")) { selectable(deps.joined(separator: ", ")) }
                     }
+                    let users = model.dependents(of: package).map(\.name)
+                    if !users.isEmpty {
+                        InspectorField(tr("Utilisé par")) { usedBy(users) }
+                    }
                 }
 
                 if let caveats = details?.caveats, !caveats.isEmpty {
@@ -121,6 +125,15 @@ struct PackageInspector: View {
         guard let prefix = model.runner?.prefix else { return nil }
         let folder = package.kind == .formula ? "Cellar" : "Caskroom"
         return "\(prefix)/\(folder)/\(package.name)/\(package.installedVersion)"
+    }
+
+    /// Les paquets qui en ont besoin. Au-delà de 10 (xz en a des dizaines) : « et N autres »,
+    /// avec la liste complète dans l'info-bulle.
+    private func usedBy(_ names: [String]) -> some View {
+        let shown = 10
+        let text = names.count <= shown ? names.joined(separator: ", ")
+            : names.prefix(shown).joined(separator: ", ") + " " + trn(names.count - shown, "et %d autre", "et %d autres")
+        return selectable(text).help(names.joined(separator: ", "))
     }
 
     private func selectable(_ value: String, monospaced: Bool = false) -> some View {

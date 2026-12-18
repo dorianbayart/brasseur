@@ -44,8 +44,11 @@ struct BrewPackage: Identifiable, Hashable, Sendable {
     let appPaths: [String]
     var serviceStatus: String?
     var serviceUser: String?
-    /// Dépendances d'exécution d'une formule (noms complets).
+    /// Formules dont le paquet a besoin : pour une formule, toutes (directes ou non, noms complets) ;
+    /// pour un cask, seulement celles qu'il déclare (`depends_on formula:`).
     var runtimeDeps: [String] = []
+    /// Casks dont un cask a besoin (`depends_on cask:`).
+    var caskDeps: [String] = []
     /// Exécutables en cours d'exécution qui appartiennent à ce paquet.
     var runningProcesses: [String] = []
     /// Extensions du paquet lancées par macOS (widgets…) : signalées, mais ne bloquent rien.
@@ -204,4 +207,33 @@ enum CheckInterval: Int, CaseIterable, Identifiable {
         }
     }
     var interval: TimeInterval { Double(rawValue) * 3600 }
+}
+
+extension BrewPackage {
+    /// Paquets (formules et casks) qui ont besoin de `package`, directement ou non : d'abord ceux installés
+    /// à la main, puis les autres dépendances. Ne dépend pas du marquage « à la demande » de Homebrew.
+    static func dependents(of package: BrewPackage, among packages: [BrewPackage]) -> [BrewPackage] {
+        packages
+            .filter { other in
+                other.id != package.id
+                    && allDependencies(of: other, among: packages).contains { $0.kind == package.kind && package.isNamed($0.name) }
+            }
+            .sorted { ($0.onRequest ? 0 : 1, $0.name) < ($1.onRequest ? 0 : 1, $1.name) }
+    }
+
+    /// Toutes les dépendances d'un paquet, directes ou non. Celles d'une formule sont déjà complètes ;
+    /// un cask ne déclare que les siennes, on ajoute donc celles des paquets dont il a besoin.
+    private static func allDependencies(of package: BrewPackage, among packages: [BrewPackage]) -> [(kind: PackageKind, name: String)] {
+        if package.kind == .formula { return package.runtimeDeps.map { (.formula, $0) } }
+        var found: [(kind: PackageKind, name: String)] = []
+        var toVisit = package.runtimeDeps.map { (kind: PackageKind.formula, name: $0) }
+            + package.caskDeps.map { (kind: PackageKind.cask, name: $0) }
+        while let dep = toVisit.popLast() {
+            guard !found.contains(where: { $0.kind == dep.kind && $0.name == dep.name }) else { continue }
+            found.append(dep)
+            guard let installed = packages.first(where: { $0.kind == dep.kind && $0.isNamed(dep.name) }) else { continue }
+            toVisit += installed.runtimeDeps.map { (.formula, $0) } + installed.caskDeps.map { (.cask, $0) }
+        }
+        return found
+    }
 }
