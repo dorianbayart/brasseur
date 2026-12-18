@@ -23,12 +23,32 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Certificat de signature du projet (secrets SIGNING_CERT_P12 en base64 et SIGNING_CERT_PASSWORD) :
+      # macOS garde ainsi les autorisations de Brasseur d'une version à l'autre. Voir scripts/build.sh.
+      - name: Importer le certificat de signature
+        env:
+          P12: ${{ secrets.SIGNING_CERT_P12 }}
+          P12_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
+        run: |
+          if [ -z "$P12" ]; then echo "Pas de certificat : signature ad hoc"; exit 0; fi
+          KEYCHAIN="$RUNNER_TEMP/signature.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -base64 24)"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/signature.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/signature.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/signature.p12"
+
       - name: Construire
         run: |
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            export VERSION="${GITHUB_REF_NAME#v}" BUILD_NUMBER="${GITHUB_RUN_NUMBER}"
+            export VERSION="${GITHUB_REF_NAME#v}" BUILD_NUMBER="${GITHUB_RUN_NUMBER}" REQUIRE_SIGNING=1
           fi
           ./scripts/build.sh
+          codesign -d -r- build/Brasseur.app
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" build/Brasseur.app/Contents/Info.plist
           file build/Brasseur.app/Contents/MacOS/Brasseur
 

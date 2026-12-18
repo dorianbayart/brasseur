@@ -30,7 +30,20 @@ if [ -n "${VERSION:-}" ]; then
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist"
     [ -n "${BUILD_NUMBER:-}" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$APP/Contents/Info.plist"
 fi
-codesign --force --sign - "$APP"
+# Signature avec le certificat du projet : macOS reconnaît alors Brasseur à son identifiant et à ce certificat,
+# et garde ses autorisations (Accès complet au disque, Gestion des apps) d'une version à l'autre.
+# Signé ad hoc, il ne le reconnaîtrait qu'à l'empreinte de son code, qui change à chaque version.
+# Sans le certificat, signature ad hoc ; REQUIRE_SIGNING=1 (la CI, pour une release) en fait une erreur.
+IDENTITY="Brasseur Code Signing"
+if security find-identity -p codesigning | grep -q "\"$IDENTITY\""; then
+    codesign --force --timestamp=none --sign "$IDENTITY" "$APP"
+elif [ "${REQUIRE_SIGNING:-}" = "1" ]; then
+    echo "Certificat « $IDENTITY » introuvable : release impossible." >&2
+    exit 1
+else
+    echo "Certificat « $IDENTITY » introuvable : signature ad hoc (macOS oubliera les autorisations à chaque version)."
+    codesign --force --sign - "$APP"
+fi
 echo "Construit : $APP"
 
 if [ "${1:-}" = "install" ]; then
