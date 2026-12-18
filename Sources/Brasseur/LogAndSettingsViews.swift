@@ -216,7 +216,7 @@ struct SettingsView: View {
             }
             .pickerStyle(.segmented)
             Toggle(isOn: $icons.downloadSiteIcons) {
-                Text(tr("Télécharger les icônes depuis le site des projets"))
+                Text(tr("Télécharger les icônes des apps depuis leur site"))
                 Text(tr("Vie privée : chaque site reçoit une demande de votre Mac. Sans cette option, une icône générique s'affiche."))
             }
         }
