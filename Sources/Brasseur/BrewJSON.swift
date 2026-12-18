@@ -39,6 +39,7 @@ struct FormulaJSON: Decodable {
 
 struct CaskJSON: Decodable {
     let token: String
+    let full_token: String?
     let tap: String?
     let ruby_source_path: String?
     let bundle_short_version: String?
@@ -174,7 +175,7 @@ enum BrewParser {
                 onRequest: f.installed?.contains { $0.installed_on_request == true } ?? true,
                 autoUpdates: false, needsAdmin: false, deprecated: (f.deprecated ?? false) || (f.disabled ?? false),
                 appPaths: [], serviceStatus: service?.status, serviceUser: service?.user,
-                runtimeDeps: installed.runtime_dependencies?.map(\.full_name) ?? []))
+                runtimeDeps: installed.runtime_dependencies?.map(\.full_name) ?? [], fullName: f.full_name))
         }
         for c in infoRoot.casks ?? [] {
             guard let installed = c.installed else { continue }
@@ -191,7 +192,8 @@ enum BrewParser {
                 needsAdmin: artifacts.contains { $0.needsAdmin },
                 deprecated: (c.deprecated ?? false) || (c.disabled ?? false),
                 appPaths: artifacts.compactMap(\.appTarget), serviceStatus: nil, serviceUser: nil,
-                tap: c.tap, sourcePath: c.ruby_source_path, bundleVersion: c.bundle_short_version))
+                tap: c.tap, sourcePath: c.ruby_source_path, bundleVersion: c.bundle_short_version,
+                fullName: c.full_token))
         }
         return result.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
