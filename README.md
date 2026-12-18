@@ -161,8 +161,8 @@ You can also install it by hand: download `Brasseur-<version>.zip` from the
 put `Brasseur.app` in `~/Applications` or `/Applications`. Installed this way, it doesn't
 update itself.
 
-Brasseur is signed ad hoc but not notarized by Apple (that requires a paid Apple developer
-account). With Homebrew, the download is checked against the SHA-256 in the
+Brasseur is signed with its own certificate but not notarized by Apple (that requires a paid
+Apple developer account). With Homebrew, the download is checked against the SHA-256 in the
 cask and the app opens right away. Downloaded by hand, macOS blocks
 it the first time you open it: click **Done** in the warning, open **System Settings ›
 Privacy & Security**, click **Open Anyway** next to Brasseur, then confirm. Or remove the

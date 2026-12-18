@@ -173,8 +173,8 @@ Vous pouvez aussi l'installer à la main : téléchargez `Brasseur-<version>.zi
 décompressez-le et placez `Brasseur.app` dans `~/Applications` ou `/Applications`.
 Installé de cette façon, il ne se met pas à jour tout seul.
 
-Brasseur est signé localement, mais pas notarisé par Apple : il faudrait pour cela un
-compte développeur Apple payant. Avec Homebrew, le téléchargement est vérifié
+Brasseur est signé avec son propre certificat, mais pas notarisé par Apple : il faudrait pour
+cela un compte développeur Apple payant. Avec Homebrew, le téléchargement est vérifié
 avec le SHA-256 du cask, et l'app s'ouvre directement.
 Téléchargé à la main, macOS le bloque la première fois que vous l'ouvrez : cliquez sur
 **Terminé** dans l'avertissement, ouvrez **Réglages Système › Confidentialité et
