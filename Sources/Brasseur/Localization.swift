@@ -373,7 +373,7 @@ private let englishStrings: [String: String] = [
     "Ne plus ignorer %@": "Stop ignoring %@",
     "Proposer à nouveau": "Suggest Again",
     "Proposer à nouveau %@": "Suggest %@ again",
-    "Télécharger les icônes depuis le site des projets": "Download icons from project websites",
+    "Télécharger les icônes des apps depuis leur site": "Download app icons from their websites",
     "Vie privée : chaque site reçoit une demande de votre Mac. Sans cette option, une icône générique s'affiche.":
         "Privacy: each website receives a request from your Mac. When off, a generic icon is shown.",
 
