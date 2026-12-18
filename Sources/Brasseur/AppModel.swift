@@ -144,7 +144,7 @@ final class AppModel: ObservableObject {
         defaults.register(defaults: [
             Keys.interval: CheckInterval.fourHours.rawValue, Keys.autoCheck: true, Keys.restartServices: true,
             Keys.quitRelaunch: true, Keys.notify: false, Keys.autoUpgrade: true, Keys.dock: true, Keys.openAtLaunch: true,
-            Keys.amberMug: true, Keys.badgeColor: BadgeColor.red.rawValue,
+            Keys.amberMug: true, Keys.badgeColor: BadgeColor.amber.rawValue,
         ])
         learnedAdmin = Set(defaults.stringArray(forKey: Keys.learnedAdmin) ?? [])
         checkInterval = CheckInterval(savedHours: defaults.double(forKey: Keys.interval))
@@ -155,7 +155,7 @@ final class AppModel: ObservableObject {
         notifyNewUpdates = defaults.bool(forKey: Keys.notify)
         showInDock = defaults.bool(forKey: Keys.dock)
         amberMug = defaults.bool(forKey: Keys.amberMug)
-        badgeColor = BadgeColor(rawValue: defaults.string(forKey: Keys.badgeColor) ?? "") ?? .red
+        badgeColor = BadgeColor(rawValue: defaults.string(forKey: Keys.badgeColor) ?? "") ?? .amber
         openWindowAtLaunch = defaults.bool(forKey: Keys.openAtLaunch)
         ignored = Set(defaults.stringArray(forKey: Keys.ignored) ?? [])
         handoverIgnored = defaults.dictionary(forKey: Keys.handoverIgnored) as? [String: String] ?? [:]
