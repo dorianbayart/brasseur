@@ -208,6 +208,13 @@ struct SettingsView: View {
                 Text(tr("Monochrome")).tag(false)
             }
             .pickerStyle(.segmented)
+            Picker(selection: $model.badgeColor) {
+                ForEach(BadgeColor.allCases) { Text($0.label).tag($0) }
+            } label: {
+                Text(tr("Couleur de la pastille"))
+                Text(tr("Le nombre de mises à jour, sur la chope de la barre des menus et sur l'icône du Dock."))
+            }
+            .pickerStyle(.segmented)
             Toggle(isOn: $icons.downloadSiteIcons) {
                 Text(tr("Télécharger les icônes depuis le site des projets"))
                 Text(tr("Vie privée : chaque site reçoit une demande de votre Mac. Sans cette option, une icône générique s'affiche."))

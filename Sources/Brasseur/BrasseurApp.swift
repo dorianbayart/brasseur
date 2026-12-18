@@ -57,6 +57,8 @@ struct BrasseurApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Icône de la barre des menus et son menu.
     @MainActor private var statusItem: StatusItemController?
+    /// Pastille de l'icône du Dock.
+    @MainActor private var dockTile: DockTileController?
     private var sigterm: DispatchSourceSignal?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -70,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MainActor.assumeIsolated {
             AppModel.shared.start()
             statusItem = StatusItemController()
+            dockTile = DockTileController()
         }
         // `kill` / `pkill` : quitter proprement, pour arrêter aussi les lectures brew en cours.
         signal(SIGTERM, SIG_IGN)

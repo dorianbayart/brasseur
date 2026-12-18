@@ -39,7 +39,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         if let button = item.button {
             // Image vide : elle réserve la place de la chope, dessinée par-dessus en calques animés.
             button.image = NSImage(size: NSSize(width: Self.mugSide, height: Self.mugSide))
-            button.imagePosition = .imageLeading
+            button.imagePosition = .imageOnly
             button.addSubview(mug)
             button.postsFrameChangedNotifications = true
             NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: button, queue: .main) { [weak self] _ in
@@ -76,20 +76,28 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     private func refreshButton(_ card: CardState) {
         guard let button = item.button else { return }
-        if mug.amber != model.amberMug || mug.state != card.mug {
+        // Au repos, la chope reste pleine : jamais vide pour dire qu'il y a quelque chose à faire.
+        // Des mises à jour attendent : le nombre se pose sur son coin. Un échec y met le point orange
+        // à la place du nombre ; hors ligne, la chope est barrée. Pendant le travail, elle se remplit.
+        let count = model.pendingCount
+        var state = card.mug
+        var badge: MugBadge?
+        if state.mark != .none { state.level = 1 }
+        if card.tone == .neutral, state.mark == .none, count > 0 {
+            state.level = 1
+            badge = MugBadge(text: BadgeColor.text(count), color: model.badgeColor)
+        }
+        if mug.amber != model.amberMug || mug.state != state || mug.badge != badge {
             mug.amber = model.amberMug
-            mug.state = card.mug
+            mug.state = state
+            mug.badge = badge
+            let width = Self.mugSide + mug.badgeOverflow
+            if button.image?.size.width != width {
+                button.image = NSImage(size: NSSize(width: width, height: Self.mugSide))
+            }
             // Sur les autres écrans, macOS montre une copie figée de l'icône, refaite seulement quand
             // le bouton se redessine : changer ses calques ne suffit pas.
             button.needsDisplay = true
-        }
-        let count = model.pendingCount
-        let title = count > 0 ? "\(count)" : ""
-        if button.title != title {
-            button.attributedTitle = NSAttributedString(string: title, attributes: [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular),
-                .baselineOffset: 0,
-            ])
         }
         placeMug()
         let summary = [card.title, card.detail].filter { !$0.isEmpty }.joined(separator: ", ")
@@ -99,11 +107,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         if button.accessibilityLabel() != label { button.setAccessibilityLabel(label) }
     }
 
-    /// La chope se pose exactement sur la place de l'image du bouton.
+    /// La chope se pose sur la place de l'image du bouton, à gauche : la pastille déborde à droite.
     private func placeMug() {
         guard let button = item.button, let cell = button.cell as? NSButtonCell else { return }
         let place = cell.imageRect(forBounds: button.bounds)
-        let origin = NSPoint(x: place.midX - Self.mugSide / 2, y: place.midY - Self.mugSide / 2)
+        let origin = NSPoint(x: place.minX, y: place.midY - Self.mugSide / 2)
         if mug.frame.origin != origin { mug.setFrameOrigin(origin) }
     }
 

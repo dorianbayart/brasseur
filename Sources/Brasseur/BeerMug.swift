@@ -11,6 +11,12 @@ struct MugState: Equatable {
     var mark = Mark.none
 }
 
+/// Pastille du nombre de mises à jour, posée sur le coin de la chope de la barre des menus.
+struct MugBadge: Equatable {
+    var text: String
+    var color: BadgeColor
+}
+
 /// Outils communs à la chope et à la vague de la carte.
 /// Les animations sont confiées à Core Animation : redessiner l'icône 10 fois par seconde dans la barre
 /// des menus occupait 12 % d'un cœur, alors que des calques animés par macOS ne coûtent presque rien à l'app.
@@ -88,6 +94,10 @@ final class BeerMugView: NSView {
     var state = MugState() { didSet { if state != oldValue { update(from: oldValue) } } }
     /// Ambrée, ou de la couleur du texte (réglage « Monochrome »).
     var amber = true { didSet { if amber != oldValue { recolor() } } }
+    /// Barre des menus seulement. La chope est découpée autour : la barre est transparente sur le fond d'écran.
+    var badge: MugBadge? { didSet { if badge != oldValue { placeBadge() } } }
+    /// Ce que la pastille dépasse à droite de la chope, en points : la place à réserver dans la barre.
+    private(set) var badgeOverflow: CGFloat = 0
 
     private let compact: Bool
     private let unit: CGFloat
@@ -95,6 +105,9 @@ final class BeerMugView: NSView {
     private let liquid = CAShapeLayer(), surface = CAShapeLayer(), liquidHolder = CALayer()
     private let outline = CAShapeLayer(), foam = CAShapeLayer(), dot = CAShapeLayer(), slash = CAShapeLayer()
     private var bubbles: [CALayer] = []
+    private let badgeHolder = CALayer(), badgeShape = CAShapeLayer(), badgeText = CATextLayer()
+    /// Place de la pastille et de son liseré vide, dans les coordonnées de la chope (origine en haut à gauche).
+    private var badgeHole: CGRect?
     private static let period: CGFloat = 12
     /// Intérieur du verre.
     private static let inside = CGRect(x: 4.45, y: 8.15, width: 11.1, height: 12.6)
@@ -118,7 +131,7 @@ final class BeerMugView: NSView {
         super.viewDidChangeBackingProperties()
         let scale = window?.backingScaleFactor ?? 2
         Beer.withoutAnimation {
-            for layer in [liquid, surface, outline, foam, dot, slash] as [CALayer] + bubbles { layer.contentsScale = scale }
+            for layer in [liquid, surface, outline, foam, dot, slash, badgeShape, badgeText] as [CALayer] + bubbles { layer.contentsScale = scale }
         }
     }
 
@@ -195,7 +208,43 @@ final class BeerMugView: NSView {
         slash.lineWidth = 1.7 * unit
         slash.lineCap = .round
         art.addSublayer(slash)
+
+        badgeHolder.isHidden = true
+        badgeHolder.addSublayer(badgeShape)
+        badgeText.alignmentMode = .center
+        badgeHolder.addSublayer(badgeText)
+        layer?.addSublayer(badgeHolder)
         recolor()
+    }
+
+    /// Comme la pastille du Dock, en plus petit : en haut à droite, sur le coin de la mousse et de l'anse.
+    private func placeBadge() {
+        Beer.withoutAnimation {
+            defer { updateMask(); recolor() }
+            guard compact, let badge else {
+                badgeHolder.isHidden = true
+                badgeHole = nil
+                badgeOverflow = 0
+                return
+            }
+            let k = bounds.height / 18, side = bounds.height
+            let font = NSFont.monospacedDigitSystemFont(ofSize: 8.5 * k, weight: .bold)
+            let textWidth = ceil(NSAttributedString(string: badge.text, attributes: [.font: font]).size().width)
+            let height = 11 * k, width = max(height, textWidth + 5 * k), x = 12.5 * k, top = -1.5 * k, gap = 1.3 * k
+            // La vue n'est pas retournée : y part du bas.
+            badgeHolder.frame = CGRect(x: x, y: side - top - height, width: width, height: height)
+            badgeShape.path = CGPath(roundedRect: badgeHolder.bounds, cornerWidth: height / 2, cornerHeight: height / 2, transform: nil)
+            badgeText.string = badge.text
+            badgeText.font = font
+            badgeText.fontSize = font.pointSize
+            // CATextLayer pose la première ligne en haut : la ligne de base vient sous l'ascendante.
+            // Le milieu des chiffres (la moitié de la hauteur des capitales) tombe au milieu de la pastille.
+            let baseline = height / 2 - font.capHeight / 2
+            badgeText.frame = CGRect(x: 0, y: baseline + font.descender, width: width, height: font.ascender - font.descender)
+            badgeHolder.isHidden = false
+            badgeHole = CGRect(x: x - gap, y: top - gap, width: width + 2 * gap, height: height + 2 * gap)
+            badgeOverflow = max(0, x + width + 0.5 * k - side)
+        }
     }
 
     private func recolor() {
@@ -212,6 +261,10 @@ final class BeerMugView: NSView {
                 dot.fillColor = NSColor.systemOrange.cgColor
                 let bubble = amber ? Beer.cream : (dark ? NSColor.black : .white)
                 for layer in bubbles { layer.backgroundColor = bubble.cgColor }
+                if let badge {
+                    badgeShape.fillColor = badge.color.fill.cgColor
+                    badgeText.foregroundColor = badge.color.ink(dark: dark).cgColor
+                }
             }
         }
     }
@@ -223,9 +276,8 @@ final class BeerMugView: NSView {
             dot.isHidden = state.mark != .failure
             slash.isHidden = state.mark != .offline
             foam.isHidden = level < 1
-            // Hors ligne : la barre oblique est détourée pour rester lisible sur la chope.
-            body.mask = state.mark == .offline ? slashMask() : nil
         }
+        updateMask()
         // Vide : la surface passe entièrement sous le verre. Pleine : elle touche le bord.
         let y = level >= 1 ? -1.5 * unit : (1 - level) * (height + 1.5 * unit)
         Beer.pouring(animated: old != nil) { liquidHolder.position.y = height / 2 + y }
@@ -247,16 +299,27 @@ final class BeerMugView: NSView {
         }
     }
 
-    private func slashMask() -> CAShapeLayer {
-        let band = CGMutablePath()
-        band.move(to: CGPoint(x: 2.2, y: 3.6))
-        band.addLine(to: CGPoint(x: 21.4, y: 22.4))
-        let path = CGMutablePath()
-        path.addRect(CGRect(x: -2, y: -2, width: 28, height: 28))
-        let cut = path.subtracting(band.copy(strokingWithWidth: 4.6, lineCap: .round, lineJoin: .round, miterLimit: 1))
-        let mask = CAShapeLayer()
-        mask.path = scaled(cut)
-        return mask
+    /// Découpes de la chope : autour de la barre oblique (hors ligne), pour qu'elle reste lisible,
+    /// et autour de la pastille, pour qu'elle s'en détache.
+    private func updateMask() {
+        var cuts: [CGPath] = []
+        if state.mark == .offline {
+            let band = CGMutablePath()
+            band.move(to: CGPoint(x: 2.2, y: 3.6))
+            band.addLine(to: CGPoint(x: 21.4, y: 22.4))
+            cuts.append(scaled(band.copy(strokingWithWidth: 4.6, lineCap: .round, lineJoin: .round, miterLimit: 1)))
+        }
+        if let hole = badgeHole {
+            cuts.append(CGPath(roundedRect: hole, cornerWidth: hole.height / 2, cornerHeight: hole.height / 2, transform: nil))
+        }
+        Beer.withoutAnimation {
+            guard !cuts.isEmpty else { body.mask = nil; return }
+            var path: CGPath = scaled(CGPath(rect: CGRect(x: -2, y: -2, width: 28, height: 28), transform: nil))
+            for cut in cuts { path = path.subtracting(cut) }
+            let mask = CAShapeLayer()
+            mask.path = path
+            body.mask = mask
+        }
     }
 }
 
