@@ -19,6 +19,15 @@ struct CommandResult: Sendable {
 
     /// macOS a refusé que brew modifie un fichier, par exemple sans l'autorisation « Gestion des apps ».
     var deniedByMacOS: Bool { (stderr + stdoutString).contains("Operation not permitted") }
+    /// --zap : macOS a refusé l'accès à un dossier protégé. Homebrew conseille alors d'autoriser « your terminal ».
+    var needsFullDiskAccess: Bool { (stderr + stdoutString).contains("enable Full Disk Access") }
+    /// Désinstallation : une app est restée dans le Caskroom après un essai interrompu
+    /// (« It seems there is already an App at '/opt/homebrew/Caskroom/…' »).
+    func leftoverInCaskroom(prefix: String) -> Bool {
+        (stderr + "\n" + stdoutString).split(separator: "\n").contains {
+            $0.contains("It seems there is already") && $0.contains("at '\(prefix)/Caskroom/")
+        }
+    }
     /// `--adopt` : l'app installée n'est pas celle du cask.
     var appDiffersFromCask: Bool { (stderr + stdoutString).contains("is different from the one being installed") }
 

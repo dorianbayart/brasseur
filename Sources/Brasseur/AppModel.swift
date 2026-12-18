@@ -10,8 +10,8 @@ import UserNotifications
 /// Dernière erreur à montrer dans le bandeau.
 struct OperationError {
     let text: String
-    /// Se règle en autorisant Brasseur dans « Gestion des apps ».
-    var needsAppManagement = false
+    /// L'autorisation de macOS qui règle le problème, quand c'en est une.
+    var fix: Permission?
 }
 
 @MainActor
@@ -1114,7 +1114,7 @@ final class AppModel: ObservableObject {
         let byBrew = titles(.brew), byMacOS = titles(.appManagement)
         if !byBrew.isEmpty { lines.append(tr("Homebrew n'a pas pu prendre en charge : %@. La raison est dans le journal.", byBrew)) }
         if !byMacOS.isEmpty { lines.append(tr("macOS empêche Brasseur de modifier %@. Autorisez Brasseur dans « Gestion des apps », puis réessayez.", byMacOS)) }
-        fail(lines.joined(separator: "\n"), needsAppManagement: !byMacOS.isEmpty)
+        fail(lines.joined(separator: "\n"), fix: byMacOS.isEmpty ? nil : .appManagement)
     }
 
     /// Confie une app ; renvoie la raison d'un échec, ou nil si tout s'est bien passé.
@@ -1344,10 +1344,21 @@ final class AppModel: ObservableObject {
             guard let runner = self.runner else { return }
             var args = ["uninstall", p.kind.flag]
             if zap && p.kind == .cask { args.append("--zap") }
-            let r = await runner.run(args + [p.name], cancellable: true,
+            var r = await runner.run(args + [p.name], cancellable: true,
                                      password: policy, onLine: self.logSink)
+            // Un --zap arrêté en route laisse l'app rangée dans le Caskroom : brew refuse ensuite
+            // toute désinstallation, sauf avec --force, qui efface cette copie.
+            if !r.ok, !r.cancelled, p.kind == .cask, r.leftoverInCaskroom(prefix: runner.prefix) {
+                self.appendLog(.info, tr("La désinstallation précédente de %@ s'est arrêtée en route : Brasseur la termine.", p.title))
+                r = await runner.run(args + ["--force", p.name], cancellable: true,
+                                     password: policy, onLine: self.logSink)
+            }
             await self.reload()
             if r.ok { self.appendLog(.success, tr("%@ est désinstallé.", p.title)) }
+            else if r.needsFullDiskAccess {
+                self.fail(tr("%@ n'est pas entièrement désinstallé : macOS empêche Brasseur d'effacer certaines de ses données. Autorisez Brasseur dans « Accès complet au disque », puis réessayez.", p.title),
+                          fix: .fullDiskAccess)
+            }
             else { self.fail(tr("La désinstallation de %@ a échoué : %@", p.title, r.failureSummary)) }
         }
     }
@@ -1506,8 +1517,8 @@ final class AppModel: ObservableObject {
         LogStore.shared.append(LogLine(kind: kind, text: text))
     }
 
-    private func fail(_ message: String, needsAppManagement: Bool = false) {
-        lastOperationError = OperationError(text: message, needsAppManagement: needsAppManagement)
+    private func fail(_ message: String, fix: Permission? = nil) {
+        lastOperationError = OperationError(text: message, fix: fix)
         appendLog(.error, message)
     }
 

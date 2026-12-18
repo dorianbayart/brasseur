@@ -438,6 +438,26 @@ private let englishStrings: [String: String] = [
     "macOS empêche Brasseur de modifier %@. Autorisez Brasseur dans « Gestion des apps », puis réessayez.":
         "macOS prevents Brasseur from modifying %@. Allow Brasseur in “App Management”, then try again.",
     "Ouvrir « Gestion des apps »": "Open “App Management”",
+    "Ouvrir « Accès complet au disque »": "Open “Full Disk Access”",
+    // Autorisations de macOS : désinstallation et Réglages
+    "La désinstallation précédente de %@ s'est arrêtée en route : Brasseur la termine.":
+        "The previous uninstall of %@ stopped partway: Brasseur is finishing it.",
+    "%@ n'est pas entièrement désinstallé : macOS empêche Brasseur d'effacer certaines de ses données. Autorisez Brasseur dans « Accès complet au disque », puis réessayez.":
+        "%@ isn't fully uninstalled: macOS prevents Brasseur from erasing some of its data. Allow Brasseur in “Full Disk Access”, then try again.",
+    "Pour effacer toutes ses données, Brasseur a parfois besoin de l'accès complet au disque, qu'il n'a pas.":
+        "To erase all its data, Brasseur sometimes needs Full Disk Access, which it doesn't have.",
+    "Autorisations": "Permissions",
+    "Gestion des apps": "App Management",
+    "Pour modifier une app installée, par exemple quand vous la confiez à Homebrew.":
+        "To modify an installed app, for example when you adopt it with Homebrew.",
+    "Accès complet au disque": "Full Disk Access",
+    "Pour effacer toutes les données d'une app que vous désinstallez : macOS protège certains de leurs dossiers.":
+        "To erase all the data of an app you uninstall: macOS protects some of their folders.",
+    "Aucune n'est obligatoire : quand une opération en a besoin, Brasseur vous le dit. Si Brasseur n'est pas dans la liste de Réglages Système, ajoutez-le avec le bouton +.":
+        "None is required: when an operation needs one, Brasseur tells you. If Brasseur isn't in the list in System Settings, add it with the + button.",
+    "Autorisé": "Allowed",
+    "Autoriser…": "Allow…",
+    "Autoriser Brasseur dans « %@ »": "Allow Brasseur in “%@”",
     "Homebrew n'a pas pu prendre en charge : %@. La raison est dans le journal.":
         "Homebrew couldn't adopt: %@. See the log for the reason.",
     "%@ ne peut pas être pris en charge tel quel : Homebrew le remplace par la même version.":
