@@ -116,6 +116,7 @@ struct SettingsView: View {
     @ObservedObject private var model = AppModel.shared
     @ObservedObject private var icons = IconStore.shared
     @ObservedObject private var ui = WindowState.shared
+    @ObservedObject private var permissions = PermissionStore.shared
 
     /// Au-delà, l'interrupteur s'éloigne trop de son libellé.
     private static let maxWidth: CGFloat = 720
@@ -212,6 +213,20 @@ struct SettingsView: View {
                 Text(tr("Vie privée : chaque site reçoit une demande de votre Mac. Sans cette option, une icône générique s'affiche."))
             }
         }
+        Section {
+            permissionRow(tr("Gestion des apps"),
+                          detail: tr("Pour modifier une app installée, par exemple quand vous la confiez à Homebrew."),
+                          granted: permissions.appManagement, permission: .appManagement)
+            permissionRow(tr("Accès complet au disque"),
+                          detail: tr("Pour effacer toutes les données d'une app que vous désinstallez : macOS protège certains de leurs dossiers."),
+                          granted: permissions.fullDiskAccess, permission: .fullDiskAccess)
+        } header: {
+            Text(tr("Autorisations"))
+        } footer: {
+            Text(tr("Aucune n'est obligatoire : quand une opération en a besoin, Brasseur vous le dit. Si Brasseur n'est pas dans la liste de Réglages Système, ajoutez-le avec le bouton +."))
+                .foregroundStyle(.secondary)
+        }
+        .task { permissions.refresh() }
         Section(tr("À propos")) {
             LabeledContent(tr("Version"), value: AppDelegate.version)
             if let runner = model.runner {
@@ -241,6 +256,23 @@ struct SettingsView: View {
                     ignoredRow(name, action: tr("Proposer à nouveau"), label: "Proposer à nouveau %@") { model.clearHandoverIgnored(id) }
                 }
             }
+        }
+    }
+
+    /// `granted` à nil : macOS ne permet pas de le savoir ; le bouton reste proposé.
+    private func permissionRow(_ title: String, detail: String, granted: Bool?, permission: Permission) -> some View {
+        LabeledContent {
+            if granted == true {
+                Label(tr("Autorisé"), systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(StatusTone.success.ink)
+            } else {
+                Button(tr("Autoriser…")) { permission.openSettings() }
+                    .controlSize(.small)
+                    .accessibilityLabel(tr("Autoriser Brasseur dans « %@ »", title))
+            }
+        } label: {
+            Text(title)
+            Text(detail)
         }
     }
 

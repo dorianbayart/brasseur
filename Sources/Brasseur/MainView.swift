@@ -147,7 +147,7 @@ struct MainView: View {
             VStack(spacing: 0) {
                 if let error = model.lastOperationError {
                     Banner(text: error.text, style: .error,
-                           fix: error.needsAppManagement ? (tr("Ouvrir « Gestion des apps »"), Self.openAppManagement) : nil,
+                           fix: error.fix.map { permission in (permission.openLabel, { permission.openSettings() }) },
                            onOpen: ui.section == .log ? nil : { ui.section = .log },
                            onClose: { model.lastOperationError = nil })
                 }
@@ -192,10 +192,6 @@ struct MainView: View {
             }
         }
         .sheet(item: $transfer.current) { AppListImportView(url: $0.url) }
-    }
-
-    private static func openAppManagement() {
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles")!)
     }
 
     private func row(_ item: SidebarItem) -> some View {
