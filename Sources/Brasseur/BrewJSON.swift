@@ -62,6 +62,8 @@ struct CaskJSON: Decodable {
     let disable_replacement_cask: String?
     let caveats: String?
     let artifacts: [ArtifactJSON]?
+    /// `{"formula": [...], "cask": [...], "macos": {...}}` : on n'en lit que les paquets.
+    let depends_on: JSONValue?
 }
 
 /// Valeur JSON quelconque, pour lire les directives `uninstall` des casks.
@@ -74,6 +76,11 @@ enum JSONValue: Decodable {
         else if let a = try? c.decode([JSONValue].self) { self = .array(a) }
         else if let o = try? c.decode([String: JSONValue].self) { self = .object(o) }
         else { self = .other }
+    }
+
+    subscript(key: String) -> JSONValue? {
+        if case .object(let o) = self { return o[key] }
+        return nil
     }
 
     var strings: [String] {
@@ -192,6 +199,7 @@ enum BrewParser {
                 needsAdmin: artifacts.contains { $0.needsAdmin },
                 deprecated: (c.deprecated ?? false) || (c.disabled ?? false),
                 appPaths: artifacts.compactMap(\.appTarget), serviceStatus: nil, serviceUser: nil,
+                runtimeDeps: c.depends_on?["formula"]?.strings ?? [], caskDeps: c.depends_on?["cask"]?.strings ?? [],
                 tap: c.tap, sourcePath: c.ruby_source_path, bundleVersion: c.bundle_short_version,
                 fullName: c.full_token))
         }

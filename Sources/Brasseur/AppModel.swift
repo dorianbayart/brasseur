@@ -220,6 +220,11 @@ final class AppModel: ObservableObject {
         packages.contains { $0.kind == kind && $0.isNamed(name) }
     }
 
+    /// Paquets installés qui ont besoin de celui-ci (voir `BrewPackage.dependents`).
+    func dependents(of package: BrewPackage) -> [BrewPackage] {
+        BrewPackage.dependents(of: package, among: packages)
+    }
+
     /// Apps proposées dans « À confier ».
     var handoverApps: [HandoverApp] { handoverFound.filter { handoverIgnored[$0.bundleID] == nil } }
     /// Séparé d'AppModel : la barre des menus n'a pas à se redessiner à chaque étape d'une mise à jour.

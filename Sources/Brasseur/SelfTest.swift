@@ -4,6 +4,7 @@ import Foundation
 enum SelfTest {
     static func run() {
         if CommandLine.arguments.contains("--delay-test") { exit(ReleaseDelayTest.run() ? 0 : 1) }
+        if CommandLine.arguments.contains("--deps-test") { exit(DependentsTest.run() ? 0 : 1) }
         guard let runner = BrewRunner() else { print("brew introuvable"); exit(1) }
         if CommandLine.arguments.contains("--askpass-test") { askpassTest(); exit(0) }
         if CommandLine.arguments.contains("--applist-test") { exit(appListTest(runner) ? 0 : 1) }
