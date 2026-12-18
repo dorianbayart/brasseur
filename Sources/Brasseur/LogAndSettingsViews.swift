@@ -234,6 +234,18 @@ struct SettingsView: View {
                 .foregroundStyle(.secondary)
         }
         .task { permissions.refresh() }
+        Section(tr("Liste d'apps")) {
+            LabeledContent {
+                HStack {
+                    Button(tr("Exporter…")) { AppListTransfer.shared.export() }
+                    Button(tr("Importer…")) { AppListTransfer.shared.open() }
+                }
+                .disabled(model.runner == nil)
+            } label: {
+                Text(tr("Les mêmes apps sur un autre Mac"))
+                Text(tr("Exportez la liste ici, puis importez-la avec Brasseur sur l'autre Mac. Un Brewfile marche aussi : vous pouvez le glisser sur la fenêtre."))
+            }
+        }
         Section(tr("À propos")) {
             LabeledContent(tr("Version"), value: AppDelegate.version)
             if let runner = model.runner {

@@ -490,7 +490,14 @@ private let englishStrings: [String: String] = [
     // Liste d'apps : exporter, importer
     "Exporter la liste d'apps…": "Export App List…",
     "Importer une liste d'apps…": "Import App List…",
-    "Exporter ou importer la liste d'apps": "Export or import the app list",
+    "Liste d'apps": "App List",
+    "Pour installer les mêmes apps sur un autre Mac": "To install the same apps on another Mac",
+    "Exporter…": "Export…",
+    "Importer…": "Import…",
+    "Les mêmes apps sur un autre Mac": "The same apps on another Mac",
+    "Exportez la liste ici, puis importez-la avec Brasseur sur l'autre Mac. Un Brewfile marche aussi : vous pouvez le glisser sur la fenêtre.":
+        "Export the list here, then import it with Brasseur on the other Mac. A Brewfile works too: you can drag it onto the window.",
+    "Déposez le fichier pour importer la liste d'apps": "Drop the file to import the app list",
     "Exporter la liste d'apps": "Export App List",
     "Importer une liste d'apps": "Import App List",
     "Exporter": "Export",

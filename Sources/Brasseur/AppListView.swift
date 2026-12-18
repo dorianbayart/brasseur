@@ -44,6 +44,11 @@ final class AppListTransfer: ObservableObject {
         panel.showsHiddenFiles = true   // « .Brewfile » est un nom courant
         NSApp.activate()
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        open(url)
+    }
+
+    /// Fichier choisi dans le panneau, ou glissé sur la fenêtre.
+    func open(_ url: URL) {
         AppDelegate.showMainWindow()
         current = Import(url: url)
     }
