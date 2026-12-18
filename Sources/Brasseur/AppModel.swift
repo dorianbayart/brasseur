@@ -209,11 +209,11 @@ final class AppModel: ObservableObject {
 
     func isIgnored(_ p: BrewPackage) -> Bool { ignored.contains(p.id) }
     func installedPackage(_ kind: PackageKind, _ name: String) -> BrewPackage? {
-        packages.first { $0.kind == kind && $0.name == name }
+        packages.first { $0.kind == kind && $0.isNamed(name) }
     }
 
     func isInstalled(_ kind: PackageKind, _ name: String) -> Bool {
-        packages.contains { $0.kind == kind && $0.name == name }
+        packages.contains { $0.kind == kind && $0.isNamed(name) }
     }
 
     /// Apps proposées dans « À confier ».

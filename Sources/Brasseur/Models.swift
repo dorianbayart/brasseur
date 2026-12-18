@@ -57,6 +57,11 @@ struct BrewPackage: Identifiable, Hashable, Sendable {
     var sourcePath: String? = nil
     /// Version lue dans l'app elle-même.
     var bundleVersion: String? = nil
+    /// Nom avec le tap (« areguig/tap/ekiben ») : celui que donne `brew search` pour un tap tiers.
+    var fullName: String? = nil
+
+    /// Vrai si `name` désigne ce paquet, par son nom court ou par son nom avec le tap.
+    func isNamed(_ name: String) -> Bool { self.name == name || fullName == name }
 
     /// Version vraiment installée : une app qui se met à jour seule dépasse celle que brew a notée.
     var actualVersion: String {
