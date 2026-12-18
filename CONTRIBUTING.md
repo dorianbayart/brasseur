@@ -15,7 +15,11 @@ isn't needed.
 ```
 
 The script runs `swift build -c release`, assembles the `.app` bundle with its icon and
-`Info.plist`, and signs it ad hoc.
+`Info.plist`, and signs it with the project certificate, “Brasseur Code Signing”, when it is in
+your keychain. macOS then recognizes Brasseur by its identifier and this certificate, so the
+permissions you gave it (Full Disk Access, App Management) survive new builds and updates.
+Without the certificate, the app is signed ad hoc and macOS forgets those permissions on every
+build. Releases are always signed with the certificate (`REQUIRE_SIGNING=1` in `release.yml`).
 
 Headless diagnostics, without opening a window:
 
