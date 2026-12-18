@@ -455,10 +455,10 @@ struct InstalledView: View {
     private func count(_ n: Int) -> some View {
         HStack(spacing: 8) {
             Text(trn(n, "%d paquet", "%d paquets")).foregroundStyle(.secondary)
-            Menu { AppListCommands() } label: { Image(systemName: "ellipsis.circle") }
-                .menuStyle(.button).buttonStyle(.borderless).menuIndicator(.hidden)
-                .help(tr("Exporter ou importer la liste d'apps"))
-                .accessibilityLabel(tr("Exporter ou importer la liste d'apps"))
+            Menu(tr("Liste d'apps")) { AppListCommands() }
+                .menuStyle(.button)
+                .fixedSize()
+                .help(tr("Pour installer les mêmes apps sur un autre Mac"))
         }
         .fixedSize()
     }

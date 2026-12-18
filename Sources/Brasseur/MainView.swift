@@ -129,6 +129,8 @@ struct MainView: View {
     @ObservedObject private var model = AppModel.shared
     @ObservedObject private var ui = WindowState.shared
     @ObservedObject private var transfer = AppListTransfer.shared
+    /// Un fichier est glissé au-dessus de la fenêtre.
+    @State private var dropTargeted = false
     private var section: Binding<SidebarItem?> {
         Binding(get: { ui.section }, set: { ui.section = $0 ?? .updates })
     }
@@ -170,6 +172,9 @@ struct MainView: View {
                 Divider()
                 StatusBar(showLog: { ui.section = .log })
             }
+            // Un Brewfile ou une liste exportée, glissé sur la fenêtre : la même feuille que Fichier › Importer.
+            .dropDestination(for: URL.self) { urls, _ in importDropped(urls) } isTargeted: { dropTargeted = $0 }
+            .overlay { if dropTargeted { DropHint() } }
         }
         .toolbar {
             // Les mêmes boutons dans toutes les sections : rien ne se décale quand on change de section.
@@ -194,6 +199,13 @@ struct MainView: View {
         .sheet(item: $transfer.current) { AppListImportView(url: $0.url) }
     }
 
+    private func importDropped(_ urls: [URL]) -> Bool {
+        guard model.runner != nil, transfer.current == nil, urls.count == 1, let url = urls.first, url.isFileURL,
+              (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == false else { return false }
+        transfer.open(url)
+        return true
+    }
+
     private func row(_ item: SidebarItem) -> some View {
         Label(item.title, systemImage: item.systemImage)
             .badge(badge(item))
@@ -208,6 +220,23 @@ struct MainView: View {
         case .handover: return model.handoverApps.count
         case .search, .log, .settings: return 0
         }
+    }
+}
+
+/// Pendant qu'on glisse un fichier sur la fenêtre : ce qui se passera si on le lâche.
+private struct DropHint: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(Color.accentColor, lineWidth: 2)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.accentColor.opacity(0.08)))
+            .overlay {
+                Label(tr("Déposez le fichier pour importer la liste d'apps"), systemImage: "square.and.arrow.down")
+                    .font(.headline)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(.regularMaterial, in: Capsule())
+            }
+            .padding(8)
+            .allowsHitTesting(false)
     }
 }
 
