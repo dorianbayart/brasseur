@@ -15,6 +15,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let menu = NSMenu()
     private let store = MenuStore(.shared)
     private var observation: AnyCancellable?
+    private var servicesObservation: AnyCancellable?
     private var refreshScheduled = false
     private var model: AppModel { AppModel.shared }
 
@@ -31,6 +32,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var actionsSeparator = NSMenuItem.separator()
     private var handoverItem = NSMenuItem()
     private var handoverSeparator = NSMenuItem.separator()
+    private var servicesItem = NSMenuItem()
+    private var servicesSeparator = NSMenuItem.separator()
+    /// Lignes du sous-menu Services, par nom de formule, dans l'ordre affiché.
+    private var serviceRows: [ServiceMenuRow] = []
     /// Dernière ligne choisie, et quand elle a cessé de l'être (voir pressReturn).
     private var lastHighlight: (item: NSMenuItem, until: Date?)?
 
@@ -52,17 +57,20 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         item.menu = menu
         // objectWillChange précède la modification : la mise à jour se fait au tour suivant de la boucle,
         // une seule fois pour toutes les modifications d'un même tour (une file qui avance en publie plusieurs).
-        observation = model.objectWillChange.sink { [weak self] _ in
-            guard let self, !self.refreshScheduled else { return }
-            self.refreshScheduled = true
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    self.refreshScheduled = false
-                    self.refresh()
-                }
+        observation = model.objectWillChange.sink { [weak self] _ in self?.scheduleRefresh() }
+        servicesObservation = ServicesModel.shared.objectWillChange.sink { [weak self] _ in self?.scheduleRefresh() }
+        refresh()
+    }
+
+    private func scheduleRefresh() {
+        guard !refreshScheduled else { return }
+        refreshScheduled = true
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                self.refreshScheduled = false
+                self.refresh()
             }
         }
-        refresh()
     }
 
     private func refresh() {
@@ -122,6 +130,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.removeAllItems()
         rows = [:]
         lastHighlight = nil
+        MenuActionView.forgetHighlight()
         store.highlighted = nil
         store.packages = []
         store.card = CardState(model)   // « il y a 5 minutes » : à l'heure de l'ouverture
@@ -160,6 +169,18 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(handoverItem)
         handoverSeparator = .separator()
         menu.addItem(handoverSeparator)
+        // Les services des formules, chacun avec ses actions dans un sous-menu.
+        servicesItem = NSMenuItem(title: tr("Services"), action: nil, keyEquivalent: "")
+        servicesItem.image = NSImage(systemSymbolName: "gearshape.2", accessibilityDescription: nil)
+        let servicesMenu = NSMenu()
+        servicesMenu.autoenablesItems = false
+        servicesItem.submenu = servicesMenu
+        serviceRows = []
+        menu.addItem(servicesItem)
+        servicesSeparator = .separator()
+        menu.addItem(servicesSeparator)
+        // Un service a pu démarrer ou s'arrêter hors de Brasseur : relu à l'ouverture, le menu suit.
+        if WindowState.shared.hasServices || !ServicesModel.shared.loaded { ServicesModel.shared.refresh() }
 
         menu.addItem(action(tr("Ouvrir Brasseur"), "macwindow", key: "o") { AppDelegate.showMainWindow() })
         menu.addItem(action(tr("Réglages…"), "gearshape", key: ",") { AppDelegate.showSettings() })
@@ -178,9 +199,12 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     func menuWillOpen(_ menu: NSMenu) { isOpen = true }
+    // Pas d'oubli de l'action choisie ici : Entrée referme le menu avant d'arriver à pressReturn.
     func menuDidClose(_ menu: NSMenu) { isOpen = false }
 
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
+        // Retour dans le menu principal : l'action d'un service choisie avant ne reçoit plus Entrée.
+        if let item, item !== servicesItem { MenuActionView.forgetHighlight() }
         if let item {
             lastHighlight = (item, nil)
         } else {
@@ -241,6 +265,34 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         setHidden(handoverItem, handover == 0)
         handoverSeparator.isHidden = handover == 0
         handoverItem.title = trn(handover, "%d app à confier à Homebrew…", "%d apps à confier à Homebrew…")
+        syncServices()
+    }
+
+    // MARK: Services
+
+    /// Accorde la ligne Services et son sous-menu avec l'état des services. Les lignes sont modifiées sur place :
+    /// un sous-menu ouvert ne se referme pas quand un service change d'état.
+    private func syncServices() {
+        let services = ServicesModel.shared
+        let list = services.services
+        setHidden(servicesItem, list.isEmpty)
+        servicesSeparator.isHidden = list.isEmpty
+        guard !list.isEmpty, let submenu = servicesItem.submenu else { return }
+        let running = services.runningCount
+        let subtitle = running == 0 ? tr("aucun en marche") : tr("%d en marche", running)
+        if servicesItem.subtitle != subtitle { servicesItem.subtitle = subtitle }
+
+        if serviceRows.map(\.name) != list.map(\.name) {
+            submenu.removeAllItems()
+            serviceRows = list.map { ServiceMenuRow(name: $0.name) }
+            for row in serviceRows { submenu.addItem(row.item) }
+            submenu.addItem(.separator())
+            submenu.addItem(action(tr("Gérer les services…"), "gearshape.2") {
+                WindowState.shared.section = .services
+                AppDelegate.showMainWindow()
+            })
+        }
+        for (row, service) in zip(serviceRows, list) { row.update(service, busy: services.busy[service.name], locked: services.isLocked(service)) }
     }
 
     private func setHidden(_ item: NSMenuItem, _ hidden: Bool) {
@@ -340,6 +392,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     @objc private func pressReturn() {
+        // Entrée sur une action de service (sous-menu) : elle arrive ici, à la ligne masquée du menu principal.
+        if let action = MenuActionView.recentlyHighlighted {
+            action.activate()
+            return
+        }
         // Le menu retire la sélection juste avant d'envoyer Entrée ; plus ancienne, elle ne compte plus.
         guard let last = lastHighlight, last.until.map({ Date().timeIntervalSince($0) < 0.2 }) ?? true else { return }
         if last.item === cardItem {
@@ -356,6 +413,253 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         func age(_ type: CGEventType) -> TimeInterval { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: type) }
         return age(.keyDown) < age(.mouseMoved)
     }
+}
+
+/// Un service dans le sous-menu Services : son nom, son état et ses ports, et ses actions dans un sous-menu.
+/// Aucune info-bulle dans ces menus : elle se posait sur le sous-menu d'actions et le cachait.
+/// Démarrer, Arrêter, Redémarrer et la case de lancement sont des lignes dessinées par Brasseur : un clic ne
+/// ferme pas le menu, pour enchaîner « Arrêter » puis décocher le lancement sans tout rouvrir.
+@MainActor
+private final class ServiceMenuRow {
+    let name: String
+    let item: NSMenuItem
+    private let start = MenuActionView(symbol: "play")
+    private let stop = MenuActionView(symbol: "stop")
+    private let restart = MenuActionView(symbol: "arrow.clockwise")
+    private let launch = MenuActionView(symbol: nil)
+    private let launchSeparator = NSMenuItem.separator()
+    private let log: NSMenuItem
+    private let reveal: NSMenuItem
+
+    init(name: String) {
+        self.name = name
+        item = NSMenuItem(title: name, action: nil, keyEquivalent: "")
+        // L'action est lue au moment du clic : l'état a pu changer depuis l'ouverture du menu.
+        // Un service système demande le mot de passe : sa fenêtre ne s'affiche pas tant que le menu est ouvert.
+        func perform(_ action: @escaping @MainActor (BrewService) -> ServiceAction?) -> @MainActor (MenuActionView) -> Void {
+            { view in
+                let services = ServicesModel.shared
+                guard let service = services.service(name), let chosen = action(service) else { return }
+                if service.system {
+                    view.closeMenu()
+                    DispatchQueue.main.async { MainActor.assumeIsolated { services.perform(chosen, on: service) } }
+                } else {
+                    services.perform(chosen, on: service)
+                }
+            }
+        }
+        start.title = tr("Démarrer")
+        start.onActivate = perform { _ in .start }
+        stop.title = tr("Arrêter")
+        stop.onActivate = perform { _ in .stop }
+        restart.title = tr("Redémarrer")
+        restart.onActivate = perform { _ in .restart }
+        launch.onActivate = perform { service in
+            switch service.launchControl {
+            case .none: return nil
+            case .startAndLaunch: return .launchAtLogin
+            case .toggle(let on): return on ? .noLaunchAtLogin : .launchAtLogin
+            }
+        }
+        launch.title = tr("Lancer à l'ouverture de session")
+        launch.reserveWidth(titles: [tr("Lancer à l'ouverture de session"), tr("Lancer au démarrage du Mac")],
+                            subtitles: BrewService.launchNotes)
+        log = ClosureMenuItem(title: tr("Voir le journal"), handler: {
+            if let service = ServicesModel.shared.service(name) { ServicesModel.shared.openLog(service) }
+        })
+        reveal = ClosureMenuItem(title: tr("Afficher dans Brasseur"), handler: {
+            WindowState.shared.section = .services
+            ServicesModel.shared.revealed = name
+            AppDelegate.showMainWindow()
+        })
+        log.image = NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)
+        reveal.image = NSImage(systemSymbolName: "macwindow", accessibilityDescription: nil)
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        for entry in [start.item, stop.item, restart.item, launchSeparator, launch.item, .separator(), log, reveal] {
+            submenu.addItem(entry)
+        }
+        item.submenu = submenu
+    }
+
+    func update(_ service: BrewService, busy: ServiceAction?, locked: Bool) {
+        let subtitle = busy?.progress ?? service.summary
+        if item.subtitle != subtitle { item.subtitle = subtitle }
+        item.image = Self.dot(service, busy: busy != nil)
+        item.setAccessibilityLabel("\(service.name), \(subtitle)")
+
+        setHidden(start.item, service.loaded)
+        setHidden(stop.item, !service.loaded)
+        setHidden(restart.item, !service.loaded)
+        for view in [start, stop, restart, launch] { view.enabled = !locked }
+
+        switch service.launchControl {
+        case .none:
+            setHidden(launch.item, true)
+        case .startAndLaunch:
+            setHidden(launch.item, false)
+            launch.title = service.launchSettingLabel
+            launch.checked = false
+            launch.subtitle = service.launchNote
+        case .toggle(let on):
+            setHidden(launch.item, false)
+            launch.title = service.launchSettingLabel
+            launch.checked = on
+            launch.subtitle = service.launchNote
+        }
+        launchSeparator.isHidden = launch.item.isHidden
+        setHidden(log, service.logFiles.isEmpty)
+    }
+
+    private func setHidden(_ item: NSMenuItem, _ hidden: Bool) {
+        if item.isHidden != hidden { item.isHidden = hidden }
+    }
+
+    /// Pastille de couleur : violet quand il tourne (la couleur de ce qui tourne sur le Mac), orange en erreur,
+    /// bleu pendant une opération, gris sinon.
+    private static func dot(_ service: BrewService, busy: Bool) -> NSImage? {
+        let color: NSColor
+        if busy { color = .systemBlue }
+        else if service.isRunning { color = .systemPurple }
+        else if case .failed = service.state { color = .systemOrange }
+        else { color = .tertiaryLabelColor }
+        let config = NSImage.SymbolConfiguration(pointSize: 8, weight: .regular)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
+        return NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(config)
+    }
+}
+
+/// Ligne de menu dessinée par Brasseur, qui ne ferme pas le menu quand on la choisit (voir ServiceMenuRow).
+/// Elle reprend la disposition des lignes de macOS : coche, symbole, titre, et sous-titre facultatif.
+@MainActor
+final class MenuActionView: NSView {
+    let item = NSMenuItem()
+    var title = "" { didSet { if title != oldValue { refresh() } } }
+    var subtitle: String? { didSet { if subtitle != oldValue { refresh() } } }
+    var checked = false { didSet { if checked != oldValue { refresh() } } }
+    var enabled = true {
+        didSet {
+            guard enabled != oldValue else { return }
+            item.isEnabled = enabled
+            refresh()
+        }
+    }
+    var onActivate: ((MenuActionView) -> Void)?
+    private let symbol: String?
+    /// Dernière action choisie, et quand elle a cessé de l'être : le menu retire la sélection juste avant
+    /// d'envoyer Entrée (comme pour les lignes de paquets, voir pressReturn).
+    private static var lastHighlight: (view: MenuActionView, until: Date?)?
+
+    static func forgetHighlight() { lastHighlight = nil }
+
+    static var recentlyHighlighted: MenuActionView? {
+        guard let last = lastHighlight, last.until.map({ Date().timeIntervalSince($0) < 0.2 }) ?? true else { return nil }
+        return last.view
+    }
+    /// Largeur réservée pour les autres textes que la ligne pourra prendre, menu ouvert.
+    private var reservedWidth: CGFloat = 0
+
+    /// Marges des lignes de macOS (mesurées sur les lignes voisines) : coche centrée à 10 points, symbole à 21, texte à 36.
+    private static let checkCenter: CGFloat = 10
+    private static let symbolCenter: CGFloat = 21
+    private static let textLeft: CGFloat = 36
+    private static let trailing: CGFloat = 20
+    private static let inset: CGFloat = 5
+    private static var titleFont: NSFont { .menuFont(ofSize: 0) }
+    private static var subtitleFont: NSFont { .menuFont(ofSize: NSFont.smallSystemFontSize) }
+
+    init(symbol: String?) {
+        self.symbol = symbol
+        super.init(frame: NSRect(x: 0, y: 0, width: 200, height: 24))
+        autoresizingMask = .width
+        item.view = self
+        setAccessibilityElement(true)
+        setAccessibilityRole(.menuItem)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) non utilisé") }
+
+    func reserveWidth(titles: [String], subtitles: [String]) {
+        reservedWidth = max(titles.map { Self.width($0, Self.titleFont) }.max() ?? 0,
+                            subtitles.map { Self.width($0, Self.subtitleFont) }.max() ?? 0)
+        refresh()
+    }
+
+    private static func width(_ text: String, _ font: NSFont) -> CGFloat {
+        ceil((text as NSString).size(withAttributes: [.font: font]).width)
+    }
+
+    private func refresh() {
+        let text = max(Self.width(title, Self.titleFont), subtitle.map { Self.width($0, Self.subtitleFont) } ?? 0, reservedWidth)
+        let size = NSSize(width: Self.textLeft + text + Self.trailing, height: subtitle == nil ? 24 : 38)
+        if frame.size != size { setFrameSize(size) }
+        setAccessibilityLabel([title, subtitle].compactMap { $0 }.joined(separator: ", "))
+        setAccessibilityValue(checked ? tr("coché") : nil)
+        setAccessibilityEnabled(enabled)
+        needsDisplay = true
+    }
+
+    /// Ferme tout le menu (la barre des menus comprise), avant d'afficher une fenêtre.
+    func closeMenu() {
+        var menu = enclosingMenuItem?.menu
+        while let parent = menu?.supermenu { menu = parent }
+        menu?.cancelTracking()
+    }
+
+    func activate() {
+        guard enabled else { return }
+        onActivate?(self)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseUp(with event: NSEvent) {
+        guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+        activate()
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let highlighted = enabled && (enclosingMenuItem?.isHighlighted ?? false)
+        if highlighted {
+            Self.lastHighlight = (self, nil)
+        } else if let last = Self.lastHighlight, last.view === self, last.until == nil {
+            Self.lastHighlight = (self, Date())
+        }
+        if highlighted {
+            NSColor.selectedContentBackgroundColor.setFill()
+            NSBezierPath(roundedRect: bounds.insetBy(dx: Self.inset, dy: 0), xRadius: 7, yRadius: 7).fill()
+        }
+        let color: NSColor = !enabled ? .tertiaryLabelColor : highlighted ? .selectedMenuItemTextColor : .labelColor
+        let secondary: NSColor = !enabled ? .tertiaryLabelColor : highlighted ? .selectedMenuItemTextColor.withAlphaComponent(0.8) : .secondaryLabelColor
+
+        let titleHeight = Self.titleFont.boundingRectForFont.height
+        let titleY: CGFloat
+        if let subtitle {
+            let subtitleSize = (subtitle as NSString).size(withAttributes: [.font: Self.subtitleFont])
+            let total = titleHeight + subtitleSize.height - 2
+            titleY = (bounds.height + total) / 2 - titleHeight
+            (subtitle as NSString).draw(at: NSPoint(x: Self.textLeft, y: titleY - subtitleSize.height + 2),
+                                        withAttributes: [.font: Self.subtitleFont, .foregroundColor: secondary])
+        } else {
+            titleY = (bounds.height - titleHeight) / 2
+        }
+        (title as NSString).draw(at: NSPoint(x: Self.textLeft, y: titleY),
+                                 withAttributes: [.font: Self.titleFont, .foregroundColor: color])
+
+        let lineCenter = titleY + titleHeight / 2
+        if checked { drawSymbol("checkmark", center: Self.checkCenter, y: lineCenter, color: color, weight: .semibold) }
+        if let symbol { drawSymbol(symbol, center: Self.symbolCenter, y: lineCenter, color: color, weight: .regular) }
+    }
+
+    private func drawSymbol(_ name: String, center x: CGFloat, y: CGFloat, color: NSColor, weight: NSFont.Weight) {
+        let config = NSImage.SymbolConfiguration(pointSize: Self.titleFont.pointSize, weight: weight)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
+        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(config) else { return }
+        let size = image.size
+        image.draw(in: NSRect(x: x - size.width / 2, y: y - size.height / 2, width: size.width, height: size.height))
+    }
+
+    override var isFlipped: Bool { false }
 }
 
 private final class ClosureMenuItem: NSMenuItem {

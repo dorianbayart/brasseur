@@ -103,6 +103,7 @@ final class BrewRunner: @unchecked Sendable {
 
     /// - Parameters:
     ///   - cancellable: l'opération peut être interrompue par `cancelAll()`.
+    ///   - asRoot: lance `sudo -A brew …` (`brew services` d'un service système) ; le mot de passe vient de `password`.
     ///   - onLine: reçoit chaque ligne de sortie (stdout et stderr), sur un thread quelconque.
     func run(_ args: [String],
              extraEnv: [String: String] = [:],
@@ -110,6 +111,7 @@ final class BrewRunner: @unchecked Sendable {
              cancellable isCancellable: Bool = false,
              password: PasswordPolicy = .denied,
              priority: Priority = .utility,
+             asRoot: Bool = false,
              onLine: (@Sendable (String, Bool) -> Void)? = nil) async -> CommandResult {
         let session: AskpassSession
         switch password {
@@ -123,7 +125,10 @@ final class BrewRunner: @unchecked Sendable {
             let process = Process()
             // taskpolicy remplace son propre processus par brew (même pid) et borne sa priorité
             // ainsi que celle de ses enfants.
-            if FileManager.default.isExecutableFile(atPath: Self.taskpolicy) {
+            if asRoot {
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/sudo")
+                process.arguments = ["-A", brewPath] + args
+            } else if FileManager.default.isExecutableFile(atPath: Self.taskpolicy) {
                 process.executableURL = URL(fileURLWithPath: Self.taskpolicy)
                 process.arguments = ["-c", priority.rawValue, brewPath] + args
             } else {

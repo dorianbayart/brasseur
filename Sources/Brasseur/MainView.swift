@@ -1,12 +1,13 @@
 import SwiftUI
 
 enum SidebarItem: String, Hashable, CaseIterable {
-    case updates, installed, handover, search, log, settings
+    case updates, installed, services, handover, search, log, settings
 
     var title: String {
         switch self {
         case .updates: return tr("Mises à jour")
         case .installed: return tr("Installés")
+        case .services: return tr("Services")
         case .handover: return tr("À confier")
         case .search: return tr("Rechercher")
         case .log: return tr("Journal")
@@ -18,6 +19,7 @@ enum SidebarItem: String, Hashable, CaseIterable {
         switch self {
         case .updates: return "arrow.down.circle"
         case .installed: return "shippingbox"
+        case .services: return "gearshape.2"
         case .handover: return "tray.and.arrow.down"
         case .search: return "magnifyingglass"
         case .log: return "text.alignleft"
@@ -25,13 +27,13 @@ enum SidebarItem: String, Hashable, CaseIterable {
         }
     }
 
-    /// ⌘1 à ⌘4, dans l'ordre de la barre latérale. « À confier » n'en a pas : la section ne fait que passer,
-    /// et les autres gardent toujours le même. Les réglages ont ⌘, dans le menu de l'app.
+    /// ⌘1 à ⌘4, dans l'ordre de la barre latérale. « Services » et « À confier » n'en ont pas : elles
+    /// n'apparaissent que sur certains Mac, et les autres gardent toujours le même. Les réglages ont ⌘, dans le menu de l'app.
     var shortcut: KeyboardShortcut? {
         switch self {
         case .updates: return KeyboardShortcut("1")
         case .installed: return KeyboardShortcut("2")
-        case .handover, .settings: return nil
+        case .services, .handover, .settings: return nil
         case .search: return KeyboardShortcut("3")
         case .log: return KeyboardShortcut("4")
         }
@@ -39,14 +41,16 @@ enum SidebarItem: String, Hashable, CaseIterable {
 
     /// Sections qui ont un champ de recherche (⌘F) et un inspecteur.
     var isSearchable: Bool { self == .installed || self == .search }
-    var hasInspector: Bool { self == .updates || isSearchable }
+    var hasInspector: Bool { self == .updates || self == .services || isSearchable }
 
     /// Sections affichées, sans les réglages, placés à part sous les autres.
-    /// « À confier » n'apparaît que s'il y a des apps à proposer, et reste tant qu'on la regarde.
+    /// « Services » n'apparaît que si une formule installée en fournit un, « À confier » que s'il y a des apps
+    /// à proposer ; elles restent tant qu'on les regarde.
     @MainActor static var visible: [SidebarItem] {
         allCases.filter {
             switch $0 {
             case .settings: return false
+            case .services: return WindowState.shared.section == .services || WindowState.shared.hasServices
             case .handover: return WindowState.shared.section == .handover || WindowState.shared.hasHandover
             default: return true
             }
@@ -75,6 +79,8 @@ final class WindowState: ObservableObject {
     }
     /// Il y a des apps à confier à Homebrew (tenu à jour par AppModel).
     @Published var hasHandover = false
+    /// Une formule installée fournit un service (tenu à jour par ServicesModel).
+    @Published var hasServices = false
     /// La section affichée a exactement une ligne choisie, donc quelque chose à montrer dans l'inspecteur.
     @Published var hasInspectedItem = false
     /// Inspecteur replié par macOS faute de place (ou refermé en tirant son bord) : ce n'est pas un choix
@@ -129,6 +135,7 @@ struct MainView: View {
     @ObservedObject private var model = AppModel.shared
     @ObservedObject private var ui = WindowState.shared
     @ObservedObject private var transfer = AppListTransfer.shared
+    @ObservedObject private var services = ServicesModel.shared
     /// Un fichier est glissé au-dessus de la fenêtre.
     @State private var dropTargeted = false
     private var section: Binding<SidebarItem?> {
@@ -162,6 +169,7 @@ struct MainView: View {
                     switch ui.section {
                     case .updates: UpdatesView()
                     case .installed: InstalledView()
+                    case .services: ServicesView()
                     case .handover: HandoverView()
                     case .search: SearchView()
                     case .log: LogView()
@@ -217,6 +225,7 @@ struct MainView: View {
         case .updates: return model.pendingCount
         // Comme la liste par défaut : les apps et les formules installées à la main, sans les dépendances.
         case .installed: return model.packages.filter { !$0.isDependency }.count
+        case .services: return services.runningCount
         case .handover: return model.handoverApps.count
         case .search, .log, .settings: return 0
         }

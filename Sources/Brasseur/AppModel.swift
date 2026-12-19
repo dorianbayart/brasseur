@@ -596,6 +596,8 @@ final class AppModel: ObservableObject {
             let pending = Set(pendingPackages.map(\.id))
             announced = announced?.intersection(pending) ?? pending
             refreshHandover()
+            // Après une mise à jour, un service a pu redémarrer : sa ligne et ses ports sont relus.
+            ServicesModel.shared.refresh(force: true, priority: priority)
             return true
         case .failure(let error):
             loadError = tr("brew a répondu dans un format que Brasseur ne comprend pas : %@", error.localizedDescription)
@@ -657,6 +659,23 @@ final class AppModel: ObservableObject {
             }
         }
         return total
+    }
+
+    /// État des services relu par ServicesModel (après un démarrage ou un arrêt depuis Brasseur) :
+    /// un service qui tourne protège sa formule des mises à jour. Les services système sont laissés tels que
+    /// brew les voit (sans sudo, il les croit arrêtés), pour ne pas changer d'avis à chaque lecture.
+    func applyServiceStatus(_ services: [BrewService]) {
+        var list = packages
+        var changed = false
+        for s in services where !s.system {
+            guard let idx = list.firstIndex(where: { $0.kind == .formula && $0.name == s.name }) else { continue }
+            if list[idx].serviceStatus != s.brewStatus || list[idx].serviceUser != s.owner {
+                list[idx].serviceStatus = s.brewStatus
+                list[idx].serviceUser = s.owner
+                changed = true
+            }
+        }
+        if changed { packages = list }
     }
 
     func refreshUsage() {
@@ -1525,7 +1544,7 @@ final class AppModel: ObservableObject {
         LogStore.shared.append(LogLine(kind: kind, text: text))
     }
 
-    private func fail(_ message: String, fix: Permission? = nil) {
+    func fail(_ message: String, fix: Permission? = nil) {
         lastOperationError = OperationError(text: message, fix: fix)
         appendLog(.error, message)
     }

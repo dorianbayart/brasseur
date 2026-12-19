@@ -8,6 +8,7 @@ enum SelfTest {
         guard let runner = BrewRunner() else { print("brew introuvable"); exit(1) }
         if CommandLine.arguments.contains("--askpass-test") { askpassTest(); exit(0) }
         if CommandLine.arguments.contains("--applist-test") { exit(appListTest(runner) ? 0 : 1) }
+        if CommandLine.arguments.contains("--services-test") { exit(servicesTest(runner) ? 0 : 1) }
         let done = DispatchSemaphore(value: 0)
         Task.detached {
             async let info = runner.run(["info", "--json=v2", "--installed"], timeout: 180)
@@ -87,5 +88,45 @@ extension SelfTest {
         print("après annulation : status=\(status) sortie vide=\(output.isEmpty) (aucune fenêtre)")
         dialog.finish()
         print("dossier de secours effacé=\(!FileManager.default.fileExists(atPath: ddir.path))")
+    }
+}
+
+extension SelfTest {
+    /// Lit les services comme la section Services (brew, launchctl, netstat) et vérifie la lecture des ports.
+    static func servicesTest(_ runner: BrewRunner) -> Bool {
+        var ok = true
+        func check(_ label: String, _ condition: Bool) {
+            print("\(condition ? "ok" : "ÉCHEC") \(label)")
+            if !condition { ok = false }
+        }
+        let sample = """
+        tcp4       0      0  127.0.0.1.8384         *.*                    LISTEN                 0            0  131072  131072        syncthing:21585  00100 00000006 00000000002654e7 00000000 00000800      1      0 000000
+        tcp46      0      0  *.22000                *.*                    LISTEN                 0            0  131072  131072        syncthing:21585  00100 00000206 00000000002654de 00000000 00000800      1      0 000000
+        tcp6       0      0  ::1.7679               *.*                    LISTEN                 0            0  131072  131072     Google Drive:68930  00100 00000006 00000000004d0e54 00000001 00000800      1      0 000000
+        tcp4       0      0  192.168.1.10.50000     1.2.3.4.443            ESTABLISHED            0            0  131072  131072        syncthing:21585  00100 00000006 00000000002654e7 00000000 00000800      1      0 000000
+        """
+        let parsed = ServiceScanner.parseNetstat(sample)
+        check("netstat : deux ports pour syncthing", parsed[21585] == [ListeningPort(number: 8384, localOnly: true), ListeningPort(number: 22000, localOnly: false)])
+        check("netstat : nom de processus avec une espace", parsed[68930] == [ListeningPort(number: 7679, localOnly: true)])
+        check("netstat : connexion établie ignorée", parsed.count == 2)
+
+        let done = DispatchSemaphore(value: 0)
+        Task.detached {
+            let start = Date()
+            let r = await runner.run(["services", "info", "--all", "--json"], timeout: 60)
+            let read = Date().timeIntervalSince(start)
+            let scanStart = Date()
+            let list = ServiceScanner.scan(json: r.ok ? r.stdout : Data("[]".utf8))
+            print("brew services info : \(Int(read * 1000)) ms, launchctl + netstat : \(Int(Date().timeIntervalSince(scanStart) * 1000)) ms")
+            check("lecture des services", list != nil)
+            for s in list ?? [] {
+                let launch = s.registered ? (s.system ? "démarrage du Mac" : "ouverture de session") : "non inscrit"
+                print("  \(s.name) [\(s.label)] \(s.stateLabel) chargé=\(s.loaded) pid=\(s.pid.map(String.init) ?? "-") ports=\(s.portsText.isEmpty ? "-" : s.portsText) \(launch)\(s.system ? " système" : "") journal=\(s.logFiles.first ?? "-")")
+                print("    actions : démarrer=\(ServiceAction.start.steps(for: s)) arrêter=\(ServiceAction.stop.steps(for: s)) lancement=\(s.launchControl)")
+            }
+            done.signal()
+        }
+        done.wait()
+        return ok
     }
 }
