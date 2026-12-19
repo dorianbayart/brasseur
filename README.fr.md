@@ -51,9 +51,10 @@ qui n'est pas utilisé. Les deux se règlent ou se désactivent au même endroit
 - **Il s'occupe aussi des apps installées à la main :** Brasseur repère celles que Homebrew
   connaît. Un clic sur **Confier**, et elles sont mises à jour avec le reste. Vos données
   et vos réglages restent en place.
-- **Il demande avant d'utiliser le mot de passe administrateur :** les apps installées par
-  un `.pkg` ne sont jamais mises à jour toutes seules. Le mot de passe est demandé au
-  moment du clic, puis oublié.
+- **Jamais de fenêtre de mot de passe surprise :** certaines apps demandent le mot de passe
+  administrateur pour se mettre à jour, celles installées par un `.pkg` par exemple.
+  Brasseur le demande, ou votre empreinte, seulement quand vous cliquez, puis le garde
+  15 minutes : une série de mises à jour ne le demande qu'une fois.
 - **Il peut attendre avant de mettre à jour une app :** 24 heures ou 3 jours après la
   sortie d'une version, pour réduire le risque d'en installer une infectée. Désactivé par
   défaut.
@@ -93,13 +94,14 @@ démarré aussi. Les extensions lancées par macOS (widgets…) sont signalées,
 bloquent pas la mise à jour.
 
 **La mise à jour automatique.** Elle ne concerne que les paquets qui ne sont ni utilisés,
-ni épinglés (`brew pin`), ni ignorés, ni protégés par le mot de passe administrateur :
+ni épinglés (`brew pin`), ni ignorés :
 
 - les formules avec `brew upgrade --formula --yes`, et
   `HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1` pour qu'un paquet utilisé ne soit pas mis à
   jour en tant que dépendant d'un autre ;
-- les casks un par un, avec `brew upgrade --cask --yes --greedy`, sans jamais demander de
-  mot de passe. Un cask qui en réclame un est retenu, et c'est vous qui le mettez à jour ;
+- les casks un par un, avec `brew upgrade --cask --yes --greedy`. Un cask qui demande le
+  mot de passe administrateur n'est mis à jour que si vous l'avez donné il y a moins de
+  15 minutes. Sinon, il attend, et aucune fenêtre ne s'ouvre ;
 - jamais pendant que le Mac est en veille. Une mise à jour qui échoue est retentée au bout
   de 6 heures, ou de 15 minutes si le téléchargement a été coupé.
 
@@ -131,6 +133,23 @@ Si l'une d'elles ne se ferme pas (à cause d'une fenêtre de confirmation, par e
 mise à jour est annulée. Une fois à jour, les apps sont relancées en arrière-plan, et les
 services que vous avez démarrés sont redémarrés avec `brew services restart`. Un service
 démarré avec `sudo` est à redémarrer vous-même : le journal donne la commande exacte.
+
+**Le mot de passe administrateur.** Brasseur sait d'avance quels casks le demandent : ceux
+qui installent un `.pkg` ou qui touchent au système en se désinstallant. Un cask qui le
+demande quand même est noté pour les fois suivantes. Brasseur demande le mot de passe quand
+vous cliquez, le vérifie tout de suite avec `sudo`, puis le donne à brew par
+`SUDO_ASKPASS`.
+
+- Il le garde en mémoire 15 minutes après la saisie. Pendant ce temps, rien ne le
+  redemande, et la mise à jour automatique s'en sert.
+- Avec Touch ID, tapez-le une première fois en laissant cochée la case **Utiliser Touch ID
+  les prochaines fois**. Ensuite, la même fenêtre accepte votre empreinte, ou le mot de
+  passe si vous préférez le taper.
+- Pour Touch ID, le mot de passe est rangé dans `~/Library/Application Support/Brasseur`,
+  chiffré par une clé de la Secure Enclave du Mac. Cette clé ne sert qu'après votre
+  empreinte ou le mot de passe du Mac. Si vos empreintes ou votre mot de passe changent,
+  Brasseur le redemande. Pour l'effacer, décochez **Utiliser Touch ID** dans la fenêtre du
+  mot de passe.
 
 **Confier une app à Homebrew.** Brasseur compare les apps de `/Applications` et de
 `~/Applications` à la liste publique des casks (`formulae.brew.sh`, téléchargée au plus
@@ -191,8 +210,8 @@ Installé de cette façon, il ne se met pas à jour tout seul.
 
 Brasseur est signé avec son propre certificat, mais pas notarisé par Apple : il faudrait pour
 cela un compte développeur Apple payant. Avec Homebrew, le téléchargement est vérifié
-avec le SHA-256 du cask, et l'app s'ouvre directement.
-Téléchargé à la main, macOS le bloque la première fois que vous l'ouvrez : cliquez sur
+avec le SHA-256 du cask, et l'app s'ouvre directement. Si vous l'avez téléchargée à la
+main, macOS la bloque la première fois que vous l'ouvrez : cliquez sur
 **Terminé** dans l'avertissement, ouvrez **Réglages Système › Confidentialité et
 sécurité**, cliquez sur **Ouvrir quand même** à côté de Brasseur, puis confirmez. Vous
 pouvez aussi retirer la quarantaine dans le terminal (changez le chemin si vous avez mis

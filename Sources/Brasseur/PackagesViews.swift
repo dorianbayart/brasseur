@@ -172,7 +172,7 @@ struct UpdatesView: View {
                 Toggle(tr("Mise à jour automatique"), isOn: $model.autoUpgrade)
                     .toggleStyle(.checkbox)
                     .fixedSize()
-                    .help(tr("Brasseur met à jour tout seul les paquets qui ne sont pas utilisés. Il ne touche pas aux paquets ignorés ou épinglés, ni à ceux qui demandent le mot de passe administrateur."))
+                    .help(tr("Brasseur met à jour tout seul les paquets qui ne sont pas utilisés. Il ne touche pas aux paquets ignorés ou épinglés. Ceux qui demandent le mot de passe administrateur ne sont mis à jour que dans les 15 minutes qui suivent sa saisie."))
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 16).padding(.bottom, 8)

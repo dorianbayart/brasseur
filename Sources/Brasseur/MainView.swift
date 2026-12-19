@@ -493,7 +493,7 @@ struct Chip: View {
     /// « admin » est une information (le mot de passe sera demandé), pas une erreur.
     static var admin: Chip {
         Chip(text: tr("admin"), symbol: "lock.fill", tone: .neutral,
-             help: tr("Demande le mot de passe administrateur : Brasseur ne le met jamais à jour tout seul"))
+             help: tr("Demande le mot de passe administrateur : Brasseur ne le met à jour tout seul que dans les 15 minutes qui suivent sa saisie"))
     }
 
     static func inUse(help: String) -> Chip {

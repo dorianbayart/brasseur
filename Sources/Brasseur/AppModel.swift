@@ -198,12 +198,13 @@ final class AppModel: ObservableObject {
         return wantedPackages.filter { upgradeFailure.versions[$0.id] == $0.latestVersion }
     }
 
-    /// Ce que la mise à jour automatique peut traiter sans risque : rien d'utilisé,
-    /// rien qui demande le mot de passe administrateur, rien qui a échoué récemment.
+    /// Ce que la mise à jour automatique peut traiter sans risque : rien d'utilisé, rien qui a échoué récemment,
+    /// et rien qui demande le mot de passe administrateur, sauf s'il a été donné il y a moins de 15 minutes.
     var autoEligiblePackages: [BrewPackage] {
         let now = Date()
+        let hasPassword = AdminPasswordCache.shared.current != nil
         return pendingPackages.filter { p in
-            guard !p.inUse, !p.needsAdmin else { return false }
+            guard !p.inUse, !p.needsAdmin || hasPassword else { return false }
             guard !isSelf(p) else { return false }   // Brasseur lui-même : voir selfUpdateCandidate
             if let retry = autoRetryAt[p.id], now < retry { return false }
             return true
@@ -819,6 +820,9 @@ final class AppModel: ObservableObject {
         }
         let isAutomatic: Bool
         if case .automatic = selection { isAutomatic = true } else { isAutomatic = false }
+        // Mot de passe donné il y a moins de 15 minutes : la mise à jour automatique s'en sert, sans jamais ouvrir de fenêtre.
+        let autoPassword = isAutomatic ? AdminPasswordCache.shared.current : nil
+        let autoPolicy: BrewRunner.PasswordPolicy = autoPassword.map { .provided($0) } ?? .denied
         let protectInUse: Bool
         switch selection {
         case .allExceptInUse, .automatic, .idsExceptInUse: protectInUse = true
@@ -835,7 +839,7 @@ final class AppModel: ObservableObject {
                 appendLog(.info, tr("Pas mis à jour, car utilisés en ce moment : %@", skipped.map(\.title).joined(separator: ", ")))
             }
         }
-        if isAutomatic {
+        if isAutomatic, autoPassword == nil {
             let admin = pendingPackages.filter { $0.needsAdmin && !$0.inUse }
             if !admin.isEmpty {
                 appendLog(.info, tr("Pas mis à jour automatiquement, car ils demandent le mot de passe administrateur : %@",
@@ -899,7 +903,7 @@ final class AppModel: ObservableObject {
             if protectInUse { env["HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK"] = "1" }
             let r = await runner.run(["upgrade", "--formula", "--yes"] + formulae.map(\.name),
                                      extraEnv: env, cancellable: true,
-                                     password: isAutomatic ? .denied : .prompt(operation: Self.upgradeDescription(formulae)),
+                                     password: isAutomatic ? autoPolicy : .prompt(operation: Self.upgradeDescription(formulae)),
                                      priority: isAutomatic ? .background : .utility,
                                      onLine: logSink)
             progress?.finish(formulae.map(\.id), ok: r.ok)
@@ -915,10 +919,16 @@ final class AppModel: ObservableObject {
             // --greedy : les apps qui se mettent à jour seules sont traitées comme les autres.
             let args = ["upgrade", "--cask", "--yes", "--greedy"]
             if isAutomatic {
-                // Une par une et sans dialogue de mot de passe : un cask qui réclame sudo échoue en silence
-                // et n'est plus proposé à la mise à jour automatique.
+                // Une par une et sans dialogue de mot de passe : sans mot de passe donné il y a moins de 15 minutes,
+                // un cask qui réclame sudo échoue en silence et n'est plus proposé hors de ce créneau.
                 for cask in casks where gen == generation {
-                    let r = await runner.runRetryingBusyImage(args + [cask.name], cancellable: true, password: .denied,
+                    if cask.needsAdmin, autoPassword == nil {
+                        // Le créneau de 15 minutes s'est fermé depuis le choix des paquets.
+                        appendLog(.info, tr("%@ n'a pas été mis à jour : il demande le mot de passe administrateur.", cask.title))
+                        progress?.finish([cask.id], ok: false)
+                        continue
+                    }
+                    let r = await runner.runRetryingBusyImage(args + [cask.name], cancellable: true, password: autoPolicy,
                                                               priority: .background, onLine: logSink)
                     progress?.finish([cask.id], ok: r.ok)
                     guard !r.ok else { continue }
@@ -929,7 +939,7 @@ final class AppModel: ObservableObject {
                         appendLog(.error, r.failureSummary)
                     } else if text.contains("sudo") || text.contains("password") || text.contains("askpass") {
                         learnedAdmin.insert(cask.id)
-                        appendLog(.info, tr("%@ demande le mot de passe administrateur : il ne sera plus mis à jour automatiquement.", cask.title))
+                        appendLog(.info, tr("%@ demande le mot de passe administrateur : il ne sera mis à jour automatiquement que dans les 15 minutes qui suivent sa saisie.", cask.title))
                     } else {
                         appendLog(.error, r.failureSummary)
                     }
@@ -1390,14 +1400,16 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// - Parameter automatic: nettoyage hebdomadaire, en tâche de fond et sans jamais demander de mot de passe.
+    /// - Parameter automatic: nettoyage hebdomadaire, en tâche de fond et sans jamais demander de mot de passe
+    ///   (celui donné il y a moins de 15 minutes sert s'il le faut).
     func cleanup(automatic: Bool = false) {
         enqueue(automatic ? tr("Suppression hebdomadaire des anciennes versions (brew cleanup)")
                           : tr("Suppression des anciennes versions (brew cleanup)")) {
             guard let runner = self.runner else { return }
             self.refreshUsage()
             let r = await runner.run(["cleanup"], extraEnv: self.inUseCleanupProtection(), cancellable: true,
-                                     password: automatic ? .denied : .prompt(operation: tr("Suppression des anciennes versions (brew cleanup)")),
+                                     password: automatic ? (AdminPasswordCache.shared.current.map { .provided($0) } ?? .denied)
+                                                         : .prompt(operation: tr("Suppression des anciennes versions (brew cleanup)")),
                                      priority: automatic ? .background : .utility, onLine: self.logSink)
             let freed = r.stdoutString.split(separator: "\n").last { $0.contains("freed approximately") }
             self.appendLog(r.ok ? .success : .error, r.ok ? (freed.map(String.init) ?? tr("Anciennes versions supprimées.")) : r.failureSummary)

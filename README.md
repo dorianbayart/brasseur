@@ -48,8 +48,9 @@ or turned off there.
 - **Takes care of apps installed without Homebrew:** Brasseur finds the ones Homebrew
   knows. Click **Adopt**, and they're updated with the rest. Your data and settings stay
   in place.
-- **Asks before using the administrator password:** apps installed from a `.pkg` are never
-  upgraded automatically. The password is asked when you click, then forgotten.
+- **No surprise password prompts:** some apps need the administrator password to update,
+  such as those installed from a `.pkg`. Brasseur asks for it, or for your fingerprint,
+  only when you click, then keeps it for 15 minutes: a series of upgrades asks only once.
 - **Can wait before upgrading an app:** 24 hours or 3 days after a version comes out, to
   lower the risk of installing a compromised one. Off by default.
 - **Installs the same apps on another Mac:** export the list of your apps, import it on the
@@ -86,13 +87,14 @@ under `Cellar/<formula>`, under `Caskroom/<cask>`, or inside an `.app` installed
 marks that package as in use. So does a brew service that is started. App extensions
 launched by macOS (widgets…) are shown, but don't block an upgrade.
 
-**Upgrading automatically.** Only packages that aren't in use, pinned (`brew pin`),
-ignored, or protected by the administrator password:
+**Upgrading automatically.** Only packages that aren't in use, pinned (`brew pin`) or
+ignored:
 
 - formulae with `brew upgrade --formula --yes`, and `HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1`
   so that a package in use isn't upgraded as a dependent of another one;
-- casks one at a time with `brew upgrade --cask --yes --greedy`, never with a password
-  prompt. A cask that turns out to need one is remembered and left to you;
+- casks one at a time with `brew upgrade --cask --yes --greedy`. A cask that needs the
+  administrator password is upgraded only if you entered it less than 15 minutes ago.
+  Otherwise it waits, and no window opens;
 - never while the Mac is asleep. A failed upgrade is retried after 6 hours, or after 15
   minutes if the download was cut off.
 
@@ -119,6 +121,20 @@ confirmation dialog, for example), its upgrade is skipped. Once upgraded, apps a
 relaunched in the background, and services you started are restarted with
 `brew services restart`. A service started with `sudo` is left for you to restart: the
 log gives the exact command.
+
+**The administrator password.** Brasseur knows in advance which casks need it: those that
+install a `.pkg` or change the system when they uninstall. A cask that asks for it anyway
+is remembered for next time. Brasseur asks for the password when you click, checks it right
+away with `sudo`, then passes it to brew through `SUDO_ASKPASS`.
+
+- It keeps it in memory for 15 minutes after you enter it. During that time nothing asks
+  again, and automatic upgrades use it.
+- With Touch ID, type it once and leave **Use Touch ID next time** ticked. After that, the
+  same window takes your fingerprint, or the password if you'd rather type it.
+- For Touch ID, the password is saved in `~/Library/Application Support/Brasseur`,
+  encrypted with a key from the Mac's Secure Enclave. That key only works after your
+  fingerprint or your Mac password. If your fingerprints or your password change, Brasseur
+  asks for it again. To delete it, untick **Use Touch ID** in the password window.
 
 **Adopting an app.** Brasseur compares the apps in `/Applications` and `~/Applications`
 with the public list of casks (`formulae.brew.sh`, downloaded at most once a day). An app
@@ -177,8 +193,8 @@ update itself.
 
 Brasseur is signed with its own certificate but not notarized by Apple (that requires a paid
 Apple developer account). With Homebrew, the download is checked against the SHA-256 in the
-cask and the app opens right away. Downloaded by hand, macOS blocks
-it the first time you open it: click **Done** in the warning, open **System Settings ›
+cask and the app opens right away. If you downloaded it by hand, macOS blocks it the first
+time you open it: click **Done** in the warning, open **System Settings ›
 Privacy & Security**, click **Open Anyway** next to Brasseur, then confirm. Or remove the
 quarantine in the terminal (adjust the path if you put the app in `/Applications`):
 

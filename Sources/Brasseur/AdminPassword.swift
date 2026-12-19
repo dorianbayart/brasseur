@@ -1,6 +1,8 @@
 import AppKit
 import Darwin
 import Foundation
+import LocalAuthentication
+import LocalAuthenticationEmbeddedUI
 
 /// Ce que `sudo -A` appelle pour obtenir le mot de passe administrateur (variable SUDO_ASKPASS).
 /// brew ne transmet à sudo que cette variable : tout le contexte doit tenir dans le programme désigné.
@@ -142,6 +144,10 @@ final class AskpassSession: @unchecked Sendable {
 /// Demande du mot de passe au moment où l'utilisateur lance l'opération, et vérification immédiate.
 @MainActor
 enum AdminPasswordPrompt {
+    private static let touchIDDeclinedKey = "adminPasswordTouchIDDeclined"
+    /// Réponse de la fenêtre quand l'empreinte a été reconnue.
+    private static let touchIDResponse = NSApplication.ModalResponse(rawValue: 9_001)
+
     enum Choice {
         case password(String)
         /// Continuer sans les paquets qui demandent le mot de passe.
@@ -152,18 +158,80 @@ enum AdminPasswordPrompt {
     /// - Parameters:
     ///   - operations: ce qui sera fait, une ligne par app (« Mise à jour de Tunnelblick » + versions).
     ///   - allowSkip: propose de continuer sans ces apps (mise à jour groupée).
+    /// Sans fenêtre si le mot de passe a été vérifié il y a moins de 15 minutes ; sinon Touch ID s'il est activé,
+    /// et la saisie en dernier recours.
     static func ask(operations: [String], allowSkip: Bool) async -> Choice {
+        if let password = AdminPasswordCache.shared.current { return .password(password) }
+
+        var notice: String?
         var wrongPassword = false
         while true {
+            // Touch ID déjà activé : l'empreinte se pose dans cette fenêtre, à côté du champ (mains mouillées…).
+            let touchIDReady = TouchIDPassword.isEnabled && TouchIDPassword.isAvailable
+            let offerTouchID = TouchIDPassword.isAvailable
+            let declined = UserDefaults.standard.bool(forKey: touchIDDeclinedKey)
+
             let alert = NSAlert()
             alert.messageText = tr("Mot de passe administrateur")
             var info = operations.joined(separator: "\n\n")
-            info += "\n\n" + tr("brew a besoin du mot de passe administrateur pour cette opération. Il est vérifié tout de suite, puis oublié à la fin de l'opération.")
+            info += "\n\n" + tr("Brasseur le garde 15 minutes en mémoire : les opérations suivantes ne le redemandent pas.")
+            // Première fois avec Touch ID : on attend l'empreinte, alors que Brasseur doit d'abord recevoir le mot de passe.
+            if offerTouchID && !touchIDReady && !declined {
+                info += "\n\n" + tr("Tapez-le cette fois-ci : les prochaines fois, l'empreinte suffira.")
+            }
+            if let notice { info += "\n\n" + notice }
             if wrongPassword { info += "\n\n" + tr("Mot de passe incorrect, réessayez.") }
             alert.informativeText = info
-            let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+
+            // Placés à la main : NSAlert aligne mal une vue en Auto Layout (champ sans bordure, collé au bord).
+            let width: CGFloat = 300
+            let field = NSSecureTextField(frame: .zero)
             field.placeholderString = tr("Mot de passe de %@", NSUserName())
-            alert.accessoryView = field
+            let touchIDBox = NSButton(checkboxWithTitle: tr(touchIDReady ? "Utiliser Touch ID" : "Utiliser Touch ID les prochaines fois"),
+                                      target: nil, action: nil)
+            // Cochée par défaut (l'empreinte dès que c'est possible), sauf si l'utilisateur l'a décochée la dernière fois.
+            touchIDBox.state = declined ? .off : .on
+            let touchIDNote = NSTextField(wrappingLabelWithString:
+                tr("Le mot de passe est alors gardé chiffré sur ce Mac, et seule votre empreinte permet de s'en servir."))
+            touchIDNote.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+            touchIDNote.textColor = .secondaryLabelColor
+
+            let container = NSView()
+            var y: CGFloat = 0
+            func place(_ view: NSView, x: CGFloat = 0, height: CGFloat, gap: CGFloat) {
+                view.frame = NSRect(x: x, y: y, width: width - x, height: height)
+                container.addSubview(view)
+                y += height + gap
+            }
+            if offerTouchID {
+                if !touchIDReady {
+                    let indent: CGFloat = 20
+                    place(touchIDNote, x: indent, height: touchIDNote.sizeThatFits(
+                        NSSize(width: width - indent, height: .greatestFiniteMagnitude)).height, gap: 4)
+                }
+                place(touchIDBox, height: 18, gap: 12)
+            }
+            place(field, height: 24, gap: 0)
+
+            var context: LAContext?
+            if touchIDReady {
+                let ctx = LAContext()
+                context = ctx
+                let glyph = LAAuthenticationView(context: ctx, controlSize: .regular)
+                let label = NSTextField(wrappingLabelWithString: tr("Posez le doigt sur Touch ID, ou tapez le mot de passe."))
+                y += 14
+                let glyphSize: CGFloat = 64   // taille propre de LAAuthenticationView (fittingSize)
+                glyph.frame = NSRect(x: 0, y: y, width: glyphSize, height: glyphSize)
+                let labelX = glyphSize + 14
+                let labelHeight = label.sizeThatFits(NSSize(width: width - labelX, height: .greatestFiniteMagnitude)).height
+                label.frame = NSRect(x: labelX, y: y + (glyphSize - labelHeight) / 2, width: width - labelX, height: labelHeight)
+                container.addSubview(glyph)
+                container.addSubview(label)
+                y += glyphSize
+            }
+            container.frame = NSRect(x: 0, y: 0, width: width, height: y)
+            alert.accessoryView = container
+
             alert.addButton(withTitle: tr("Continuer"))
             if allowSkip { alert.addButton(withTitle: tr("Continuer sans ces apps")) }
             let cancelButton = alert.addButton(withTitle: tr("Annuler"))
@@ -171,17 +239,64 @@ enum AdminPasswordPrompt {
             alert.window.initialFirstResponder = field
             NSApp.activate()
 
-            let response = alert.runModal()
+            if let context {
+                // L'empreinte se lit dans la vue Touch ID de la fenêtre, pendant que le champ reste utilisable.
+                // Une empreinte refusée trop souvent arrête la lecture : il reste le champ.
+                let reason = tr("se servir du mot de passe administrateur, gardé ensuite 15 minutes, pour : %@",
+                                operations.joined(separator: "\n"))
+                DispatchQueue.main.async {
+                    context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { ok, _ in
+                        guard ok else { return }
+                        DispatchQueue.main.async {
+                            if NSApp.modalWindow === alert.window { NSApp.stopModal(withCode: touchIDResponse) }
+                        }
+                    }
+                }
+            }
+
+            let response = await runModal(alert)
+            if response != touchIDResponse { context?.invalidate() }
             switch response {
+            case touchIDResponse:
+                let password = context.flatMap { TouchIDPassword.password(using: $0) }
+                context?.invalidate()
+                if let password, await validate(password) {
+                    AdminPasswordCache.shared.store(password)
+                    return .password(password)
+                }
+                // Mot de passe du Mac changé, ou empreintes changées depuis l'activation de Touch ID.
+                TouchIDPassword.remove()
+                notice = tr("Le mot de passe gardé pour Touch ID ne marche plus : saisissez le nouveau.")
+                wrongPassword = false
             case .alertFirstButtonReturn:
                 let password = field.stringValue
-                if !password.isEmpty, await validate(password) { return .password(password) }
+                if !password.isEmpty, await validate(password) {
+                    AdminPasswordCache.shared.store(password)
+                    if offerTouchID {
+                        let wanted = touchIDBox.state == .on
+                        UserDefaults.standard.set(!wanted, forKey: touchIDDeclinedKey)
+                        if wanted { TouchIDPassword.save(password) } else { TouchIDPassword.remove() }
+                    }
+                    return .password(password)
+                }
                 wrongPassword = true
             case .alertSecondButtonReturn where allowSkip:
                 return .skip
             default:
                 return .cancel
             }
+        }
+    }
+
+    /// Ouvre la fenêtre une fois la tâche en cours rendue à la boucle principale. Ouverte depuis une tâche
+    /// @MainActor (un bloc de la file principale), elle bloquerait cette file : la vue Touch ID ne s'animerait
+    /// pas et l'empreinte reconnue ne pourrait pas fermer la fenêtre.
+    private static func runModal(_ alert: NSAlert) async -> NSApplication.ModalResponse {
+        await withCheckedContinuation { continuation in
+            RunLoop.main.perform(inModes: [.default, .modalPanel, .eventTracking]) {
+                continuation.resume(returning: alert.runModal())
+            }
+            CFRunLoopWakeUp(CFRunLoopGetMain())
         }
     }
 

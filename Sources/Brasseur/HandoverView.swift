@@ -154,7 +154,7 @@ struct HandoverView: View {
         if app.isOpen { chips.append(.inUse(help: tr("L'app est ouverte en ce moment"))) }
         if app.updatesNeedAdmin {
             var admin = Chip.admin
-            admin.help = tr("Une fois confiée, ses mises à jour demanderont le mot de passe administrateur : Brasseur ne la mettra jamais à jour tout seul")
+            admin.help = tr("Une fois confiée, ses mises à jour demanderont le mot de passe administrateur : Brasseur ne la mettra à jour tout seul que dans les 15 minutes qui suivent sa saisie")
             chips.append(admin)
         }
         return chips

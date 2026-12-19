@@ -116,7 +116,10 @@ final class BrewRunner: @unchecked Sendable {
         let session: AskpassSession
         switch password {
         case .denied: session = .denied()
-        case .prompt(let operation): session = .dialog(operation: operation)
+        case .prompt(let operation):
+            // Mot de passe vérifié il y a moins de 15 minutes : pas de fenêtre de secours.
+            if let secret = AdminPasswordCache.shared.current { session = .provided(secret) }
+            else { session = .dialog(operation: operation) }
         case .provided(let secret): session = .provided(secret)
         }
         defer { session.finish() }

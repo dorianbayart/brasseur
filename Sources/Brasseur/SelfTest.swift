@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 /// `Brasseur --selftest` : lit l'état réel de brew sans interface et affiche un résumé, puis quitte.
@@ -5,6 +6,7 @@ enum SelfTest {
     static func run() {
         if CommandLine.arguments.contains("--delay-test") { exit(ReleaseDelayTest.run() ? 0 : 1) }
         if CommandLine.arguments.contains("--deps-test") { exit(DependentsTest.run() ? 0 : 1) }
+        if CommandLine.arguments.contains("--password-test") { passwordTest() }
         guard let runner = BrewRunner() else { print("brew introuvable"); exit(1) }
         if CommandLine.arguments.contains("--askpass-test") { askpassTest(); exit(0) }
         if CommandLine.arguments.contains("--applist-test") { exit(appListTest(runner) ? 0 : 1) }
@@ -59,6 +61,44 @@ final class LineCounter: @unchecked Sendable {
     private let lock = NSLock()
     private(set) var lines: [String] = []
     func add(_ l: String) { lock.lock(); lines.append(l); lock.unlock() }
+}
+
+extension SelfTest {
+    /// Ouvre les vraies fenêtres du mot de passe administrateur, sans lancer brew : saisie (ou Touch ID),
+    /// puis une deuxième demande qui doit passer sans fenêtre, puis Touch ID si la case a été cochée.
+    /// Le mot de passe n'est vérifié qu'avec `sudo -k /usr/bin/true` et n'est jamais affiché.
+    static func passwordTest() {
+        var finished = false
+        Task { @MainActor in
+            func describe(_ choice: AdminPasswordPrompt.Choice) -> String {
+                switch choice {
+                case .password: return "mot de passe obtenu"
+                case .skip: return "continuer sans ces apps"
+                case .cancel: return "annulé"
+                }
+            }
+            setvbuf(stdout, nil, _IOLBF, 0)
+            print("Touch ID disponible=\(TouchIDPassword.isAvailable) activé=\(TouchIDPassword.isEnabled)")
+            let first = await AdminPasswordPrompt.ask(operations: ["Essai 1 (rien n'est installé)"], allowSkip: true)
+            print("1re demande : \(describe(first))")
+            guard case .password = first else { finished = true; return }
+            let start = Date()
+            let second = await AdminPasswordPrompt.ask(operations: ["Essai 2 (rien n'est installé)"], allowSkip: false)
+            print("2e demande : \(describe(second)) en \(Int(Date().timeIntervalSince(start) * 1000)) ms (attendu : sans fenêtre)")
+            AdminPasswordCache.shared.clear()
+            print("Touch ID activé=\(TouchIDPassword.isEnabled) ; mémoire vidée, 3e demande (Touch ID si activé)")
+            print("3e demande : \(describe(await AdminPasswordPrompt.ask(operations: ["Essai 3 (rien n'est installé)"], allowSkip: false)))")
+            finished = true
+        }
+        while !finished {
+            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.1))
+            // La fenêtre principale s'ouvre d'elle-même : elle n'a rien à faire dans cet essai.
+            MainActor.assumeIsolated {
+                for window in NSApp.windows where !(window is NSPanel) && window.isVisible { window.orderOut(nil) }
+            }
+        }
+        exit(0)
+    }
 }
 
 extension SelfTest {

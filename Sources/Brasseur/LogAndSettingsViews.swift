@@ -173,7 +173,7 @@ struct SettingsView: View {
             // (et non dans une ligne à part, séparée par un filet).
             Toggle(isOn: $model.autoUpgrade) {
                 Text(tr("Mettre à jour automatiquement les paquets non utilisés"))
-                Text(tr("Sauf les paquets ignorés, épinglés ou qui demandent le mot de passe administrateur."))
+                Text(tr("Sauf les paquets ignorés ou épinglés. Ceux qui demandent le mot de passe administrateur ne passent que dans les 15 minutes qui suivent sa saisie."))
             }
             Picker(selection: $model.releaseDelay) {
                 ForEach(ReleaseDelay.allCases) { Text($0.label).tag($0) }

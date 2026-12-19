@@ -108,7 +108,19 @@ private let englishStrings: [String: String] = [
     "Formule : un outil en ligne de commande ou une bibliothèque": "Formula: a command-line tool or a library",
     "%@ n'a pas été mis à jour : il demande le mot de passe administrateur.": "%@ wasn't upgraded: it needs the administrator password.",
     "Mot de passe administrateur": "Administrator password",
-    "brew a besoin du mot de passe administrateur pour cette opération. Il est vérifié tout de suite, puis oublié à la fin de l'opération.": "brew needs the administrator password for this operation. It is checked right away, then forgotten when the operation ends.",
+    "Brasseur le garde 15 minutes en mémoire : les opérations suivantes ne le redemandent pas.":
+        "Brasseur keeps it in memory for 15 minutes: the next operations won't ask for it again.",
+    "Le mot de passe est alors gardé chiffré sur ce Mac, et seule votre empreinte permet de s'en servir.":
+        "The password is then kept encrypted on this Mac, and only your fingerprint can unlock it.",
+    "Utiliser Touch ID les prochaines fois": "Use Touch ID next time",
+    "Utiliser Touch ID": "Use Touch ID",
+    "Posez le doigt sur Touch ID, ou tapez le mot de passe.": "Place your finger on Touch ID, or type the password.",
+    "Tapez-le cette fois-ci : les prochaines fois, l'empreinte suffira.":
+        "Type it this time: next time, your fingerprint will do.",
+    "se servir du mot de passe administrateur, gardé ensuite 15 minutes, pour : %@":
+        "use the administrator password, then kept for 15 minutes, for: %@",
+    "Le mot de passe gardé pour Touch ID ne marche plus : saisissez le nouveau.":
+        "The password saved for Touch ID no longer works: enter the new one.",
     "Mot de passe incorrect, réessayez.": "Incorrect password, try again.",
     "Mot de passe de %@": "Password for %@",
     "Continuer": "Continue",
@@ -135,7 +147,8 @@ private let englishStrings: [String: String] = [
     "Image disque occupée : nouvel essai dans 20 secondes…": "Disk image busy: trying again in 20 seconds…",
     "Cliquez pour ouvrir le journal": "Click to open the log",
     "Désinstaller…": "Uninstall…",
-    "%@ demande le mot de passe administrateur : il ne sera plus mis à jour automatiquement.": "%@ needs the administrator password: it will no longer be upgraded automatically.",
+    "%@ demande le mot de passe administrateur : il ne sera mis à jour automatiquement que dans les 15 minutes qui suivent sa saisie.":
+        "%@ needs the administrator password: it will be upgraded automatically only within 15 minutes of you entering it.",
     "service démarré avec brew services": "service started with brew services",
     "en cours d'exécution : %@": "running: %@",
 
@@ -221,8 +234,8 @@ private let englishStrings: [String: String] = [
         "Extension launched by macOS (widget…): %@. It does not block the upgrade.",
     "Extension active": "Active extension",
     "admin": "admin",
-    "Demande le mot de passe administrateur : Brasseur ne le met jamais à jour tout seul":
-        "Needs the administrator password: Brasseur never upgrades it on its own",
+    "Demande le mot de passe administrateur : Brasseur ne le met à jour tout seul que dans les 15 minutes qui suivent sa saisie":
+        "Needs the administrator password: Brasseur upgrades it on its own only within 15 minutes of you entering it",
     "épinglé": "pinned",
     "Épinglé avec brew pin : il garde sa version actuelle": "Pinned with brew pin: it keeps its current version",
     "ignoré": "ignored",
@@ -243,8 +256,8 @@ private let englishStrings: [String: String] = [
     "Demande votre accord avant de fermer puis relancer une app ouverte": "Asks you before quitting and relaunching an open app",
     "Les apps ouvertes ne sont pas mises à jour": "Open apps are not upgraded",
     "Mise à jour automatique": "Automatic upgrade",
-    "Brasseur met à jour tout seul les paquets qui ne sont pas utilisés. Il ne touche pas aux paquets ignorés ou épinglés, ni à ceux qui demandent le mot de passe administrateur.":
-        "Brasseur automatically upgrades packages that aren't in use. It leaves ignored and pinned packages alone, as well as those that need the administrator password.",
+    "Brasseur met à jour tout seul les paquets qui ne sont pas utilisés. Il ne touche pas aux paquets ignorés ou épinglés. Ceux qui demandent le mot de passe administrateur ne sont mis à jour que dans les 15 minutes qui suivent sa saisie.":
+        "Brasseur automatically upgrades packages that aren't in use. It leaves ignored and pinned packages alone. Those that need the administrator password are upgraded only within 15 minutes of you entering it.",
     "Lecture des paquets…": "Reading packages…",
     "Brasseur recherche les nouvelles versions tout seul.": "Brasseur looks for new versions on its own.",
     "La recherche automatique des mises à jour est désactivée dans les réglages.": "Automatic update checking is turned off in Settings.",
@@ -346,8 +359,8 @@ private let englishStrings: [String: String] = [
     "Notifier les mises à jour disponibles et installées":
         "Notify about available and installed updates",
     "Mettre à jour automatiquement les paquets non utilisés": "Automatically upgrade packages not in use",
-    "Sauf les paquets ignorés, épinglés ou qui demandent le mot de passe administrateur.":
-        "Except ignored or pinned packages, and those that need the administrator password.",
+    "Sauf les paquets ignorés ou épinglés. Ceux qui demandent le mot de passe administrateur ne passent que dans les 15 minutes qui suivent sa saisie.":
+        "Except ignored or pinned packages. Those that need the administrator password go through only within 15 minutes of you entering it.",
     "Fermer puis relancer les apps ouvertes": "Quit and relaunch open apps",
     "Toujours avec votre accord. Sans cette option, les apps ouvertes ne sont pas mises à jour.":
         "Brasseur always asks before quitting an app. When off, open apps are not upgraded.",
@@ -421,8 +434,8 @@ private let englishStrings: [String: String] = [
     "Vous les avez installées vous-même. Une fois confiées, elles sont mises à jour avec les autres.":
         "You installed them yourself. Once adopted, they're updated along with the others.",
     "Les mises à jour des apps « admin » attendront votre mot de passe.": "Updates for “admin” apps will wait for your password.",
-    "Une fois confiée, ses mises à jour demanderont le mot de passe administrateur : Brasseur ne la mettra jamais à jour tout seul":
-        "Once adopted, its updates will require the administrator password: Brasseur will never upgrade it on its own",
+    "Une fois confiée, ses mises à jour demanderont le mot de passe administrateur : Brasseur ne la mettra à jour tout seul que dans les 15 minutes qui suivent sa saisie":
+        "Once adopted, its updates will require the administrator password: Brasseur will upgrade it on its own only within 15 minutes of you entering it",
     "Vous ne voulez plus qu'on vous propose les apps restantes. Leur liste est dans les Réglages, onglet « Ignorés ».":
         "You chose not to be asked about the remaining apps. They're listed in Settings, under “Ignored”.",
     "À fermer d'abord": "Quit it first",
