@@ -248,7 +248,10 @@ final class ServicesModel: ObservableObject {
         guard r.ok || services.isEmpty else { return }
         let data = r.ok ? r.stdout : Data("[]".utf8)
         let list = await Task.detached(priority: .utility) { ServiceScanner.scan(json: data) }.value
-        guard let list else { return }
+        guard var list else { return }
+        #if TOURNAGE
+        list = Tournage.shared.retouche(list)
+        #endif
         if list != services { services = list }
         let has = !list.isEmpty
         if WindowState.shared.hasServices != has { WindowState.shared.hasServices = has }

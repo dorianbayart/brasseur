@@ -73,6 +73,9 @@ struct SearchView: View {
         .onChange(of: selected != nil, initial: true) { _, has in ui.hasInspectedItem = has }
         .onChange(of: selection) { ui.selectionChanged() }
         .onChange(of: ui.searchFocusRequest) { queryFocused = true }
+        #if TOURNAGE
+        .onReceive(NotificationCenter.default.publisher(for: Tournage.choisirResultat)) { _ in selection = results.first?.id }
+        #endif
         .onAppear {
             // Arrivée dans la section : on peut taper tout de suite. Au tour suivant, pour passer
             // après la barre latérale, qui garde sinon le focus du clic.

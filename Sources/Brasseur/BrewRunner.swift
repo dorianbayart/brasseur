@@ -113,6 +113,9 @@ final class BrewRunner: @unchecked Sendable {
              priority: Priority = .utility,
              asRoot: Bool = false,
              onLine: (@Sendable (String, Bool) -> Void)? = nil) async -> CommandResult {
+        #if TOURNAGE
+        if let simulated = await Tournage.simule(args, onLine: onLine) { return simulated }
+        #endif
         let session: AskpassSession
         switch password {
         case .denied: session = .denied()

@@ -289,6 +289,10 @@ final class AppModel: ObservableObject {
         // Chargement immédiat depuis l'état local de brew, puis vérification réseau si elle est due.
         enqueue(tr("Lecture des paquets installés")) { await self.reload() }
         scheduleTick()
+        #if TOURNAGE
+        lastCheck = Date().addingTimeInterval(-35 * 60)
+        Tournage.shared.lancer(self)
+        #endif
     }
 
     private func networkChanged(online: Bool) {
@@ -350,6 +354,9 @@ final class AppModel: ObservableObject {
 
     /// Lance la mise à jour automatique quand la file est libre et qu'il y a de quoi faire.
     func maybeAutoUpgrade() {
+        #if TOURNAGE
+        if true { return }
+        #endif
         guard autoUpgrade, runner != nil, loaded, isOnline, !isBusy else { return }
         if let lastAutoRun, Date().timeIntervalSince(lastAutoRun) < 120 { return }
         // Brasseur ne se met à jour que quand il n'y a plus rien d'autre à faire.
@@ -427,6 +434,9 @@ final class AppModel: ObservableObject {
     }
 
     func checkForUpdates(automatic: Bool = false) {
+        #if TOURNAGE
+        if automatic { return }
+        #endif
         guard !checkQueued else { return }
         checkQueued = true
         enqueue(Self.checkLabel) {
@@ -588,6 +598,9 @@ final class AppModel: ObservableObject {
                     list[idx].size = old.size
                 }
             }
+            #if TOURNAGE
+            Tournage.shared.retouche(&list)
+            #endif
             packages = list
             computeMissingSizes()
             loaded = true
@@ -682,6 +695,9 @@ final class AppModel: ObservableObject {
     func refreshUsage() {
         let found = markOpen(handoverFound)
         if found != handoverFound { handoverFound = found }
+        #if TOURNAGE
+        if true { return }   // l'utilisation des paquets est fixée par le tournage
+        #endif
         guard let runner, !packages.isEmpty else { return }
         let usage = ProcessScanner.usage(for: packages, prefix: runner.prefix)
         var changed = false
@@ -1071,7 +1087,11 @@ final class AppModel: ObservableObject {
             let found = await Task.detached(priority: .background) {
                 HandoverScanner.scan(catalog: await HomebrewCatalog.current(online: online), packages: packages)
             }.value
+            #if TOURNAGE
+            let marked = markOpen(Tournage.shared.retouche(found))
+            #else
             let marked = markOpen(found)
+            #endif
             if marked != handoverFound { handoverFound = marked }
         }
     }
@@ -1553,6 +1573,9 @@ final class AppModel: ObservableObject {
 
     /// Le journal vit dans LogStore : une ligne ajoutée ne publie aucun changement d'AppModel.
     func appendLog(_ kind: LogLine.Kind, _ text: String) {
+        #if TOURNAGE
+        FileHandle.standardError.write(Data("JOURNAL \(text)\n".utf8))
+        #endif
         LogStore.shared.append(LogLine(kind: kind, text: text))
     }
 

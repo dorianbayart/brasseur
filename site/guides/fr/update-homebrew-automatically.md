@@ -37,6 +37,10 @@ Ouvrez-le une fois et cochez **Lancer à l'ouverture de session** dans ses régl
 
 Il faut macOS 15 ou plus, sur un Mac Apple silicon.
 
+Pour tout mettre à jour sans attendre, cliquez sur **Tout mettre à jour** dans son menu. La chope se remplit, et vous voyez chaque paquet passer à jour.
+
+![Vidéo : dans le menu de Brasseur, un clic sur Tout mettre à jour. La chope se remplit, et chaque paquet passe de « en attente » à « à jour ».](clip-maj)
+
 ## Mettre à jour tout de suite, ou attendre un peu ?
 
 Il arrive que des pirates glissent un logiciel malveillant dans la mise à jour d'une app. Cette version infectée est souvent repérée et retirée en quelques jours, mais une mise à jour automatique peut l'installer avant. Attendre protège, mais retarde aussi les corrections de sécurité urgentes. À vous de choisir, avec le réglage **Attendre avant de mettre à jour une app** :

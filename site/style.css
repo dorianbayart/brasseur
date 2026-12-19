@@ -97,8 +97,8 @@ section { padding: clamp(56px, 8vw, 96px) 0; }
 h1 { margin-bottom: 20px; }
 .h1-brand { display: block; font-size: clamp(1.1rem, 0.9rem + 1vw, 1.5rem); color: var(--accent-text); letter-spacing: 0; margin-bottom: 10px; }
 .h1-tag { display: block; font-size: clamp(2.5rem, 1.2rem + 5.4vw, 5rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1.02; }
-.lead { font-size: clamp(1.1rem, 1rem + 0.5vw, 1.3rem); max-width: 36em; margin: 0 auto 12px; }
-.forget { font-size: clamp(1.1rem, 1rem + 0.5vw, 1.3rem); font-weight: 700; margin-bottom: 28px; }
+.lead { font-size: clamp(1.1rem, 1rem + 0.5vw, 1.3rem); max-width: 30em; margin: 0 auto 32px; text-wrap: balance; }
+.forget { font-size: clamp(1.1rem, 1rem + 0.5vw, 1.3rem); font-weight: 700; margin: 0; }
 .hero-links { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: center; margin: 24px 0 12px; }
 .facts { color: var(--muted); font-size: 0.94rem; }
 .hero-shot { margin: 40px auto 0; max-width: 1040px; }
@@ -131,6 +131,7 @@ h1 { margin-bottom: 20px; }
 .button:active { background: #c9670f; }
 .button-quiet { background: var(--card); color: var(--text); border: 1px solid var(--line); padding: 10px 18px; }
 .button-quiet:hover { background: var(--bg); }
+.button .star { width: 16px; height: 16px; margin-right: 8px; vertical-align: -2px; fill: var(--accent-text); }
 
 /* Pourquoi */
 .two-cols { display: grid; gap: 32px 64px; }
@@ -150,11 +151,13 @@ h1 { margin-bottom: 20px; }
 .card p { margin: 0; color: #fff6ea; }
 
 /* Fonctionnalités */
-.feature-groups { columns: 3 300px; column-gap: 20px; margin-top: 32px; }
-.group { break-inside: avoid; margin-bottom: 20px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px 24px 8px; }
-.group ul { padding: 0; margin: 0; list-style: none; }
-.group li { margin-bottom: 14px; padding-left: 18px; position: relative; font-size: 0.97rem; }
-.group li::before { content: ""; position: absolute; left: 0; top: 0.6em; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+/* Les questions du visiteur : la question à gauche, la réponse à droite ; l'une sous l'autre sur mobile. */
+.asks { list-style: none; padding: 0; margin: 32px 0 0; border-top: 1px solid var(--line); }
+.asks li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 8px 40px; align-items: baseline;
+  padding: 26px 0; border-bottom: 1px solid var(--line); }
+.asks h3 { margin: 0; font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.6rem); font-weight: 750; letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; }
+.asks p { margin: 0; font-size: 1.08rem; max-width: 34em; }
+@media (max-width: 720px) { .asks li { grid-template-columns: minmax(0, 1fr); padding: 20px 0; } }
 
 /* Captures */
 .shot { margin: 48px 0 0; }
@@ -247,6 +250,20 @@ tbody th, thead td:first-child { position: sticky; left: 0; z-index: 1; backgrou
 .guide-shot { margin: 28px 0 32px; max-width: 38em; }
 .guide-shot a { display: block; width: fit-content; max-width: 100%; border-radius: 12px; cursor: zoom-in; }
 .guide-shot img { filter: drop-shadow(0 6px 18px rgb(0 0 0 / 0.22)); }
+
+/* Une vidéo (scripts/tournage.sh) : son propre décor ambré, coins arrondis, et un bouton lecture / pause. */
+.clip { position: relative; width: fit-content; max-width: 100%; margin-inline: auto; border-radius: var(--radius);
+  overflow: hidden; box-shadow: var(--shadow); line-height: 0; background: #e8892c; }
+.clip video { display: block; max-width: 100%; height: auto; }
+.clip-guide { margin: 28px 0 32px; }
+.clip-toggle { position: absolute; right: 12px; bottom: 12px; display: grid; place-items: center; width: 40px; height: 40px;
+  padding: 0; border: 0; border-radius: 50%; background: rgb(20 14 8 / 0.62); color: #fff; cursor: pointer;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: background-color 0.15s; }
+.clip-toggle:hover { background: rgb(20 14 8 / 0.8); }
+.clip-toggle:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.clip-toggle svg { width: 16px; height: 16px; fill: currentColor; }
+.clip-toggle[data-state="playing"] .clip-play, .clip-toggle[data-state="paused"] .clip-pause,
+.clip-toggle:not([data-state]) .clip-pause { display: none; }
 .cmd-block { align-items: flex-start; }
 .cmd-block pre { flex: 1; min-width: 0; margin: 0; padding: 4px 0; }
 .cmd-block code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.85rem; line-height: 1.6; }

@@ -37,6 +37,10 @@ Open it once and turn on **Launch at login** in its settings. That's it. From th
 
 It needs macOS 15 or later on an Apple silicon Mac.
 
+To upgrade everything right away, click **Upgrade All** in its menu. The mug fills up, and you see each package come up to date.
+
+![Video: in Brasseur's menu, a click on Upgrade All. The mug fills up, and each package goes from “queued” to “up to date”.](clip-maj)
+
 ## Upgrade right away, or wait a little?
 
 Attackers sometimes slip malware into an app's update. That compromised version is often spotted and pulled within a few days, but an automatic upgrade can install it before that. Waiting protects you, but it also delays urgent security fixes. The choice is yours, with the **Wait before upgrading an app** setting:

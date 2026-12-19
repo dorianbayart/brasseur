@@ -14,7 +14,7 @@ struct BrasseurApp: App {
         Window("Brasseur", id: "main") {
             MainView()
                 .environmentObject(model)
-                .windowMinimumSize(width: 920, height: 560)
+                .windowMinimumSize(width: 920, height: minimumHeight)
         }
         .defaultSize(width: 1280, height: 820)
         .defaultLaunchBehavior(UserDefaults.standard.object(forKey: "openWindowAtLaunch") as? Bool == false ? .suppressed : .presented)
@@ -53,6 +53,13 @@ struct BrasseurApp: App {
         }
     }
 }
+
+#if TOURNAGE
+/// Fenêtre plus basse pour les captures (scripts/tournage.sh).
+private let minimumHeight: CGFloat = 400
+#else
+private let minimumHeight: CGFloat = 560
+#endif
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Icône de la barre des menus et son menu.

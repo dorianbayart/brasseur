@@ -28,7 +28,7 @@ brew install dorianbayart/tap/brasseur
 - Les mêmes actions sont dans la barre des menus, sous **Services**. Le menu reste ouvert après chacune : arrêtez un service, puis empêchez-le de se lancer à l'ouverture de session, sans rouvrir le menu.
 - Un service lancé avec `sudo` est aussi dans la liste. Brasseur demande le mot de passe administrateur au moment du clic.
 
-![Le menu de Brasseur dans la barre des menus, sous-menu Services ouvert : chaque service avec son état et ses ports, et pour syncthing les actions Arrêter, Redémarrer et Lancer à l'ouverture de session](guide-services-menu)
+![Vidéo : dans le menu de Brasseur, sous Services, on démarre syncthing. Ses ports 8384 et 22000 s'affichent, puis on l'arrête, sans que le menu se ferme.](clip-services)
 
 Après une mise à jour, Brasseur [redémarre aussi les services qui tournent](/fr/guides/redemarrer-les-services-brew/), pour qu'ils utilisent la nouvelle version.
 

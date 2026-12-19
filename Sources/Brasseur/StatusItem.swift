@@ -55,6 +55,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.delegate = self
         menu.minimumWidth = 340
         item.menu = menu
+        #if TOURNAGE
+        Tournage.shared.attacher(item)
+        Tournage.shared.carte = { [weak self] in self?.runCardAction() }
+        #endif
         // objectWillChange précède la modification : la mise à jour se fait au tour suivant de la boucle,
         // une seule fois pour toutes les modifications d'un même tour (une file qui avance en publie plusieurs).
         observation = model.objectWillChange.sink { [weak self] _ in self?.scheduleRefresh() }
@@ -200,7 +204,21 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) { isOpen = true }
     // Pas d'oubli de l'action choisie ici : Entrée referme le menu avant d'arriver à pressReturn.
-    func menuDidClose(_ menu: NSMenu) { isOpen = false }
+    func menuDidClose(_ menu: NSMenu) {
+        isOpen = false
+        syncToolTips()
+    }
+
+    /// Les info-bulles des paquets ne changent que menu fermé : changée pendant que le menu est ouvert,
+    /// une info-bulle s'affiche aussitôt à côté de sa ligne, même sans le pointeur dessus.
+    private func syncToolTips() {
+        for package in store.packages {
+            guard let row = rows[package.id] else { continue }
+            let p = package.package
+            let tip = [p.versionChange, p.usageDescription, model.waits[p.id]?.help ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
+            if row.toolTip != tip { row.toolTip = tip }
+        }
+    }
 
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
         // Retour dans le menu principal : l'action d'un service choisie avant ne reçoit plus Entrée.
@@ -237,9 +255,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         for package in shown {
             let row = rows[package.id] ?? addRow(package)
             row.isEnabled = package.isSelectable
-            let p = package.package
-            row.toolTip = [p.versionChange, p.usageDescription, model.waits[p.id]?.help ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
         }
+        if !isOpen { syncToolTips() }
 
         let busy = model.isBusy, card = store.card
         let hiddenCount = listed.filter { p in !shown.contains { $0.id == p.id } }.count

@@ -28,13 +28,17 @@ label = "Copier"
 done = "Copié"
 fail = "Faites ⌘C"
 
+[clip]
+play = "Lire la vidéo"
+pause = "Mettre la vidéo en pause"
+
 [hero]
-h1 = "Homebrew en pilote automatique"
-lead = "Homebrew gère vos paquets, Brasseur gère Homebrew. Cette app gratuite et libre, dans la barre des menus, garde vos apps et vos formules Homebrew à jour à votre place, sans une ligne de commande."
+h1 = "Homebrew en\u00a0pilote automatique"
+lead = "Dans la barre des menus, Brasseur garde vos apps Homebrew à jour automatiquement, sans une ligne de commande."
 forget = "On l'installe, puis on l'oublie."
 release = "Dernière version"
-other_ways = "Autres façons de l'installer"
-facts = "Gratuit et libre · macOS 15 ou plus · Mac Apple silicon · En français et en anglais"
+star = "Star sur GitHub"
+facts = "Gratuit et libre · macOS 15 ou plus · Mac Apple silicon · Français et anglais"
 
 [alt]
 hero = "Brasseur, Homebrew en pilote automatique : la fenêtre des mises à jour Homebrew et le menu de Brasseur dans la barre des menus de macOS"
@@ -43,6 +47,8 @@ menu = "Menu de Brasseur dans la barre des menus de macOS pendant une mise à jo
 settings = "Réglages de Brasseur : vérification et mise à jour automatiques de Homebrew, délai avant de mettre à jour une app, fermeture et relance des apps ouvertes, redémarrage des services brew"
 installed = "Liste des paquets Homebrew installés dans Brasseur, avec la version et la taille de chaque formule et de chaque cask"
 services = "Section Services de Brasseur : chaque service brew avec son état, ses ports, son lancement à l'ouverture de session, et un bouton Démarrer ou Arrêter"
+clip_maj = "Vidéo : dans le menu de Brasseur, un clic sur Tout mettre à jour. La chope se remplit, et chaque paquet passe de « en attente » à « à jour »."
+clip_recherche = "Vidéo : on cherche Rectangle dans Brasseur, on choisit le résultat, puis on clique sur Installer. L'app est installée."
 search = "Recherche d'un paquet Homebrew dans Brasseur, avec sa fiche et le bouton Installer"
 og = "Brasseur, Homebrew en pilote automatique : une app de la barre des menus de macOS qui met Homebrew à jour toute seule"
 
@@ -58,7 +64,7 @@ solution = [
 ]
 
 [safe]
-title = "Sans gêner ce qui tourne"
+title = "Sans gêner"
 intro = "Avant de toucher à quoi que ce soit, Brasseur regarde ce qui tourne sur le Mac : une mise à jour ne casse jamais l'app, l'outil ou le service que vous utilisez. Parmi les [outils comparés plus bas](#compare), c'est le seul à le faire."
 
 [[safe.items]]
@@ -80,39 +86,33 @@ text = "Priorité basse, un téléchargement à la fois, et rien n'est mis à jo
 [features]
 title = "Fonctionnalités"
 
-[[features.groups]]
-title = "Mises à jour automatiques"
-items = [
-  "**Vérification régulière :** `brew update` et `brew outdated`, toutes les 4 heures, tous les jours ou tous les 7 jours, au choix.",
-  "**Mise à jour automatique** des formules et des casks, sans terminal.",
-  "**Toutes les apps :** celles qui se mettent à jour elles-mêmes (Chrome, Slack, VS Code…) aussi (`--greedy`).",
-  "**Les apps installées à la main :** Brasseur repère celles que Homebrew connaît, et les lui confie en un clic.",
-  "**Les taps tiers** sont rafraîchis et mis à jour comme les autres.",
-  "**Ménage chaque semaine** avec `brew cleanup`.",
-  "**Brasseur se met à jour lui-même** s'il est installé avec Homebrew.",
-]
+[[features.items]]
+q = "Et Chrome, Slack, VS Code ?"
+a = "Brasseur met à jour toutes les apps installées via Homebrew, y compris les taps tiers."
 
-[[features.groups]]
-title = "Vous gardez la main"
-items = [
-  "**Le nombre de mises à jour en attente** dans la barre des menus, avec en option un badge sur le Dock et des notifications.",
-  "**Les apps qui demandent le mot de passe administrateur** (installées par `.pkg`) ne sont jamais mises à jour toutes seules : le mot de passe est demandé au moment du clic.",
-  "**Les paquets épinglés ou ignorés** (`brew pin`, ou d'un clic droit) sont exclus des mises à jour groupées.",
-  "**Un délai avant de mettre à jour une app**, si vous le voulez : 24 h ou 3 jours après sa sortie, pour réduire le risque d'installer une version infectée.",
-  "**La liste de vos apps**, à exporter puis à importer sur un autre Mac pour y installer les mêmes.",
-  "**Vos services brew**, depuis la fenêtre ou la barre des menus : ceux qui tournent, leurs ports, et s'ils se lancent à l'ouverture de session. On les démarre ou on les arrête en un clic.",
-  "**Une vraie interface pour Homebrew :** mises à jour, paquets installés, services, recherche, installation, désinstallation, `brew doctor` et le journal en direct.",
-  "**Quelques réglages clairs :** fréquence des vérifications, mise à jour automatique, apps ouvertes, services, lancement à l'ouverture de session.",
-]
+[[features.items]]
+q = "Et mes apps installées sans Homebrew ?"
+a = "Brasseur les repère, un clic, et il s'en occupe."
 
-[[features.groups]]
-title = "Léger et discret"
-items = [
-  "**Priorité basse** (`taskpolicy`), un téléchargement à la fois.",
-  "**En pause** sans réseau ou en veille. Une mise à jour qui échoue est retentée plus tard.",
-  "**Pas de compte, pas de statistiques, pas de serveur :** Brasseur télécharge seulement les icônes des paquets, sur leur site, et la liste publique des apps de Homebrew. Si vous choisissez un délai, il demande aussi à GitHub la date de sortie des nouvelles versions.",
-  "**Logiciel libre** sous [licence AGPL-3.0](https://github.com/dorianbayart/brasseur/blob/main/LICENSE), en français et en anglais.",
-]
+[[features.items]]
+q = "Et si une mise à jour est vérolée ?"
+a = "Brasseur peut patienter avant de mettre à jour une nouvelle version."
+
+[[features.items]]
+q = "Et mes services brew ?"
+a = "État, ports, démarrer, arrêter : tout est dans la barre des menus."
+
+[[features.items]]
+q = "Et sur un nouveau Mac ?"
+a = "Un export, un import, vos apps vous suivent."
+
+[[features.items]]
+q = "Et mes données ?"
+a = "Pas de compte, pas de statistiques, pas de publicité. Gratuit. Libre. Le code est sur [GitHub](https://github.com/dorianbayart/brasseur)."
+
+[[features.items]]
+q = "Et après ?"
+a = "Plus rien à faire. Brasseur fait le ménage chaque semaine. Il se met aussi à jour lui-même."
 
 [shots]
 title = "Captures d'écran"

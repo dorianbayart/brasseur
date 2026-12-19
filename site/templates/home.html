@@ -2,14 +2,14 @@
     <div class="wrap">
       <h1 id="title"><span class="h1-brand">Brasseur<span class="sr">: </span></span> <span class="h1-tag">{{ t.hero.h1 }}</span></h1>
       <p class="lead">{{ t.hero.lead|md }}</p>
-      <p class="forget">{{ t.hero.forget }}</p>
       <div class="cmd cmd-big">
         <code>{{ cmd.install.html|raw }}</code>
         <button type="button" data-copy="{{ cmd.install.text }}" data-done="{{ t.copy.done }}" data-fail="{{ t.copy.fail }}" aria-live="polite" hidden>{{ t.copy.label }}</button>
       </div>
+      <p class="forget">{{ t.hero.forget }}</p>
       <p class="hero-links">
+        <a class="button button-quiet" href="{{ repo_url }}"><svg class="star" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.3l2 4.1 4.5.6-3.3 3.1.8 4.5L8 11.5l-4 2.1.8-4.5L1.5 6l4.5-.6z"/></svg>{{ t.hero.star }}</a>
         <a class="button" href="{{ release.url }}">{{ t.hero.release }} {{ release.version }}</a>
-        <a href="#install">{{ t.hero.other_ways }}</a>
       </p>
       <p class="facts">{{ t.hero.facts }}</p>
       <div class="hero-shot">{{ pic.hero|raw }}</div>
@@ -48,16 +48,13 @@
   <section id="features" class="band" aria-labelledby="features-title">
     <div class="wrap">
       <h2 id="features-title">{{ t.features.title }}</h2>
-      <div class="feature-groups">
-        {% for g in t.features.groups %}<div class="group">
-          <h3>{{ g.title }}</h3>
-          <ul>
-            {% for i in g.items %}<li>{{ i|md }}</li>
-            {% endfor %}
-          </ul>
-        </div>
+      <ul class="asks">
+        {% for i in t.features.items %}<li>
+          <h3>{{ i.q }}</h3>
+          <p>{{ i.a|md }}</p>
+        </li>
         {% endfor %}
-      </div>
+      </ul>
     </div>
   </section>
 

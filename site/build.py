@@ -38,6 +38,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 OUT = SITE / "dist"
 IMAGES = ROOT / "docs" / "images"
+VIDEOS = SITE / "videos"  # les vidéos du site, faites par scripts/tournage.sh
 TEMPLATES = SITE / "templates"
 GUIDES = SITE / "guides"
 
@@ -92,7 +93,6 @@ GUIDE_WIDTHS = {
     "guide-services": [684, 1368, 1840],
     "guide-adopt": [684, 1368, 1840],
     "guide-settings": [684, 1368, 1840],
-    "guide-services-menu": [560, 1120],
 }
 
 
@@ -205,7 +205,7 @@ def code_block(code, t):
 def block_md(text, t, image=None):
     """Le Markdown des guides : titres ## et ###, paragraphes, listes « - » et « 1. »,
     blocs de commandes entre ```, captures « ![texte alternatif](nom) » seules sur leur ligne,
-    rendues par image(nom, texte). Une ligne par élément de liste. Renvoie le HTML et le
+    rendues par image(nom, texte) (« clip-nom » pour une vidéo). Une ligne par élément de liste. Renvoie le HTML et le
     sommaire : les titres ##, avec leurs sous-titres ###."""
     out, toc = [], []
     for chunk in re.split(r"(```.*?```)", text, flags=re.S):
@@ -368,6 +368,31 @@ def guide_image(lang, name, alt):
     sizes = f"(min-width: 960px) {shown}px, min({shown}px, calc(100vw - 32px))"
     return (f'<figure class="guide-shot"><a href="{variants[-1][1]}.webp">'
             f'{picture(variants, size, alt, sizes)}</a></figure>')
+
+
+def clip(lang, name, alt, t, guide=False):
+    """Une vidéo de scripts/tournage.sh : AV1, sinon H.264, avec son image fixe. Sans son, en boucle ;
+    clips.js la lance quand elle est à l'écran. Sans JavaScript, les contrôles du navigateur."""
+    src = VIDEOS / lang
+    info = json.loads((src / f"{name}.json").read_text())
+    dest = OUT / "video" / lang
+    dest.mkdir(parents=True, exist_ok=True)
+    for codec in ("av1", "h264"):
+        shutil.copyfile(src / f"{name}.{codec}.mp4", dest / f"{name}.{codec}.mp4")
+    poster = Image.open(src / f"{name}.png")
+    poster.save(dest / f"{name}.webp", quality=82, method=6)
+    url = f"/video/{lang}/{name}"
+    width, height = info["width"] // 2, info["height"] // 2
+    if guide:
+        width, height = min(width, GUIDE_COLUMN), round(height * min(width, GUIDE_COLUMN) / width)
+    icons = ('<svg class="clip-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.8v10.4L13 8z"/></svg>'
+             '<svg class="clip-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg>')
+    return (f'<div class="clip{" clip-guide" if guide else ""}"><video data-clip controls muted loop playsinline preload="none" '
+            f'poster="{url}.webp" width="{width}" height="{height}" aria-label="{html.escape(alt)}">'
+            f'<source src="{url}.av1.mp4" type=\'video/mp4; codecs="{info["av1"]}"\'>'
+            f'<source src="{url}.h264.mp4" type="video/mp4"></video>'
+            f'<button type="button" class="clip-toggle" hidden data-play="{html.escape(t["clip"]["play"])}" '
+            f'data-pause="{html.escape(t["clip"]["pause"])}">{icons}</button></div>')
 
 
 def build_images(lang, folder, texts):
@@ -629,7 +654,11 @@ def build_pages(texts, guides, compare_data, ctx_common, tpl):
         }
         website_ld = {"@context": "https://schema.org", "@type": "WebSite", "name": "Brasseur",
                       "url": url, "inLanguage": lang}
-        body = render(tpl["home"], {**base, "pic": build_images(lang, LANGS[lang]["images"], t), "faq": faq,
+        pic = build_images(lang, LANGS[lang]["images"], t)
+        # Le menu et la recherche, en mouvement : la mise à jour depuis le menu, puis une installation.
+        pic["menu"] = clip(lang, "maj", t["alt"]["clip_maj"], t)
+        pic["search"] = clip(lang, "recherche", t["alt"]["clip_recherche"], t)
+        body = render(tpl["home"], {**base, "pic": pic, "faq": faq,
                                     "table": render(tpl["table"], base)})
         page(PATHS["home"], body, t["meta"]["title"], t["meta"]["description"],
              og_title=t["meta"]["og_title"], og_description=t["meta"]["og_description"], og_type="website",
@@ -653,7 +682,8 @@ def build_pages(texts, guides, compare_data, ctx_common, tpl):
 
         # Guides
         for g in guide_list:
-            text, toc = block_md(g["body"], t, lambda name, alt: guide_image(lang, name, alt))
+            text, toc = block_md(g["body"], t, lambda name, alt: clip(lang, name[5:], alt, t, guide=True)
+                                 if name.startswith("clip-") else guide_image(lang, name, alt))
             view = {**g, "html": text, "updated_label": long_date(g["updated"], lang)}
             related = [{"url": r["url"], "name": r["h1"]} for r in guide_list if r["id"] != g["id"]]
             related.append({"url": links["compare"], "name": cp["h1"]})
@@ -736,8 +766,8 @@ def main():
     (OUT / "img").mkdir(parents=True)
 
     style = (SITE / "style.css").read_text().strip()
-    script = (SITE / "copy.js").read_text().strip()
-    csp = ("default-src 'none'; img-src 'self'; connect-src 'self'; "
+    script = "\n".join((SITE / f).read_text().strip() for f in ("copy.js", "clips.js"))
+    csp = ("default-src 'none'; img-src 'self'; media-src 'self'; connect-src 'self'; "
            f"style-src {csp_hash(style)}; script-src {csp_hash(script)}; "
            "base-uri 'none'; form-action 'none'")
     ctx_common = {

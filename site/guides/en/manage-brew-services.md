@@ -28,7 +28,7 @@ brew install dorianbayart/tap/brasseur
 - The same actions are in the menu bar, under **Services**. The menu stays open after each one: stop a service, then take it off login, without opening it again.
 - A service started with `sudo` is listed too. Brasseur asks for the administrator password when you click.
 
-![Brasseur's menu in the menu bar, with the Services submenu open: each service with its status and ports, and for syncthing the Stop, Restart and Launch at login actions](guide-services-menu)
+![Video: in Brasseur's menu, under Services, syncthing is started. Its ports 8384 and 22000 show up, then it is stopped, without the menu closing.](clip-services)
 
 After an upgrade, Brasseur also [restarts the services that are running](/guides/restart-brew-services-after-upgrade/), so they run the new version.
 
