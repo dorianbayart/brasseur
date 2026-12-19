@@ -14,9 +14,20 @@ struct SearchView: View {
     /// Le résultat auquel `details` correspond : jamais les détails du résultat précédent sous un autre nom.
     @State private var detailsID: String?
     @State private var summaries: [String: CaskSummary] = [:]
+    /// Paquets à découvrir quand la recherche est vide (statistiques de Homebrew).
+    @State private var trends: HomebrewTrends?
+    @State private var trendsFilter: UpdatesView.Filter = .all
+
+    /// Moins de deux caractères : pas de recherche, on montre les paquets à découvrir.
+    private var browsing: Bool { query.trimmingCharacters(in: .whitespaces).count < 2 }
+    private var popular: [TrendRow] { discover(trends?.popular ?? []) }
+    /// Sans ceux déjà montrés dans « Les plus installées ».
+    private var rising: [TrendRow] { discover(trends?.rising ?? [], excluding: Set(popular.map(\.id))) }
+    /// Les lignes à l'écran : un résultat choisi qui n'y est plus ne reste pas dans l'inspecteur.
+    private var shown: [SearchResult] { browsing ? (popular + rising).map(\.result) : results }
 
     var body: some View {
-        let selected = results.first { $0.id == selection }
+        let selected = shown.first { $0.id == selection }
         VStack(spacing: 0) {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
@@ -33,29 +44,19 @@ struct SearchView: View {
                 if let error {
                     EmptyState(title: tr("Recherche impossible"), systemImage: "exclamationmark.triangle",
                                message: error)
-                } else if query.trimmingCharacters(in: .whitespaces).count < 2 {
-                    EmptyState(title: tr("Rechercher dans Homebrew"), systemImage: "magnifyingglass",
-                               message: tr("Tapez au moins deux caractères : Brasseur cherche dans les noms et les descriptions."))
+                } else if browsing {
+                    if trends != nil, !popular.isEmpty || !rising.isEmpty || trendsFilter != .all {
+                        trendsList
+                    } else {
+                        EmptyState(title: tr("Rechercher dans Homebrew"), systemImage: "magnifyingglass",
+                                   message: tr("Tapez au moins deux caractères : Brasseur cherche dans les noms et les descriptions."))
+                    }
                 } else if results.isEmpty && !searching {
                     EmptyState(title: tr("Aucun résultat pour « %@ »", query), systemImage: "magnifyingglass",
                                message: tr("Vérifiez l'orthographe ou essayez un autre mot."))
                 } else {
-                    List(results, selection: $selection) { r in
-                        SearchRow(result: r, installed: model.isInstalled(r.kind, r.name),
-                                  appPath: model.installedPackage(r.kind, r.name)?.appPaths.first,
-                                  homepage: summaries[r.id]?.homepage,
-                                  fallbackDesc: summaries[r.id]?.desc ?? "")
-                            .tag(r.id)
-                    }
-                    .contextMenu(forSelectionType: String.self) { ids in
-                        if ids.count == 1, let r = results.first(where: { $0.id == ids.first }) {
-                            SearchResultMenu(result: r, summary: summaries[r.id],
-                                             details: detailsID == r.id ? details : nil)
-                        }
-                    } primaryAction: { ids in
-                        // Double-clic ou Retour : rouvrir l'inspecteur s'il a été masqué.
-                        if !ids.isEmpty { ui.revealInspector() }
-                    }
+                    List(results, selection: $selection) { row($0) }
+                        .modifier(ResultMenu(items: results, summaries: summaries, details: details, detailsID: detailsID))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -103,13 +104,135 @@ struct SearchView: View {
             guard !Task.isCancelled else { return }
             summaries.merge(found) { $1 }
         }
+        .task { await loadTrends() }
         .task(id: selection) {
-            guard let result = results.first(where: { $0.id == selection }), detailsID != result.id else { return }
+            guard let result = shown.first(where: { $0.id == selection }), detailsID != result.id else { return }
             let d = await model.details(result.kind, result.name)
             guard !Task.isCancelled else { return }
             details = d
             detailsID = result.id
         }
+    }
+
+    /// Les deux listes côte à côte, pour les voir d'un coup d'œil ; l'une sous l'autre quand la place manque
+    /// (inspecteur ouvert, fenêtre étroite).
+    private var trendsList: some View {
+        let popular = popular, rising = rising
+        let menu = ResultMenu(items: (popular + rising).map(\.result), summaries: summaries,
+                              details: details, detailsID: detailsID)
+        return VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Picker("", selection: $trendsFilter) {
+                    ForEach(UpdatesView.Filter.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                Spacer(minLength: 8)
+                Text(tr("D'après les statistiques publiques de Homebrew"))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            GeometryReader { geo in
+                Group {
+                    if geo.size.width >= 720 {
+                        HStack(spacing: 0) {
+                            List(selection: $selection) { trendSection(.popular, popular) }.modifier(menu)
+                            Divider()
+                            List(selection: $selection) { trendSection(.rising, rising) }.modifier(menu)
+                        }
+                    } else {
+                        List(selection: $selection) {
+                            trendSection(.popular, popular)
+                            trendSection(.rising, rising)
+                        }
+                        .modifier(menu)
+                    }
+                }
+                // Changer de filtre fait glisser les lignes au lieu de les remplacer d'un coup.
+                .animation(.easeOut(duration: 0.2), value: trendsFilter)
+            }
+        }
+    }
+
+    @ViewBuilder private func trendSection(_ list: TrendList, _ rows: [TrendRow]) -> some View {
+        if !rows.isEmpty {
+            Section {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    TrendRowView(row: row, list: list, rank: index + 1, homepage: summaries[row.id]?.homepage)
+                        .tag(row.id)
+                }
+            } header: {
+                // La période sous le titre : les chiffres de la colonne valent pour les 30 derniers jours.
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: list.symbol).foregroundStyle(ReadableColor.amber)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(list.title).foregroundStyle(.primary)
+                        Text(list.period).font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+                .font(.title3.weight(.semibold))
+                .padding(.bottom, 4)
+                .accessibilityElement(children: .combine)
+                .help(list.help)
+            }
+        }
+    }
+
+    private func row(_ r: SearchResult) -> some View {
+        SearchRow(result: r, installed: model.isInstalled(r.kind, r.name),
+                  appPath: model.installedPackage(r.kind, r.name)?.appPaths.first,
+                  homepage: summaries[r.id]?.homepage,
+                  fallbackDesc: summaries[r.id]?.desc ?? "")
+            .tag(r.id)
+    }
+
+    /// Les premiers paquets d'une liste qui ne sont pas sur le Mac, avec leur nom et leur description.
+    /// Un paquet dont `brew info` n'a rien dit, ou qu'Homebrew a retiré, n'apparaît pas.
+    private func discover(_ list: [TrendItem], excluding: Set<String> = []) -> [TrendRow] {
+        Array(candidates(list).lazy
+            .filter { !excluding.contains($0.id) }
+            .compactMap { item -> TrendRow? in
+                guard let s = summaries[item.id], !s.retired else { return nil }
+                return TrendRow(result: SearchResult(kind: item.kind, name: item.name, displayName: s.displayName,
+                                                     desc: s.desc),
+                                trend: item)
+            }
+            .prefix(Self.trendsCount))
+    }
+
+    private static let trendsCount = 12
+
+    /// Ceux d'une liste qui ne sont pas installés et qui ont le type choisi.
+    private func candidates(_ list: [TrendItem]) -> [TrendItem] {
+        list.filter { item in
+            switch trendsFilter {
+            case .apps where item.kind != .cask, .formulae where item.kind != .formula: return false
+            default: return !model.isInstalled(item.kind, item.name)
+            }
+        }
+    }
+
+    /// Les listes, puis le nom et la description de leurs premiers paquets de chaque type :
+    /// de quoi remplir les deux sections quel que soit le filtre, en deux appels à brew.
+    private func loadTrends() async {
+        guard trends == nil, let found = await model.trends() else { return }
+        func firsts(_ kind: PackageKind) -> [String] {
+            let lists = [found.popular, found.rising].map { list in
+                list.filter { $0.kind == kind && !model.isInstalled(kind, $0.name) }.prefix(Self.trendsCount * 3)
+            }
+            return Array(Set(lists.joined().map(\.name)).subtracting(
+                summaries.keys.compactMap { $0.hasPrefix(kind.rawValue + ":") ? String($0.dropFirst(kind.rawValue.count + 1)) : nil }))
+        }
+        let caskNames = firsts(.cask), formulaNames = firsts(.formula)
+        async let casks = model.summaries(.cask, caskNames)
+        async let formulae = model.summaries(.formula, formulaNames)
+        let info = await casks.merging(await formulae) { $1 }
+        guard !Task.isCancelled else { return }
+        summaries.merge(info) { $1 }
+        trends = found
     }
 
     /// Par pertinence (nom exact, puis nom qui commence par la recherche, puis nom qui la contient,
@@ -129,6 +252,131 @@ struct SearchView: View {
             if sa != sb { return sa < sb }
             let order = title(a).localizedStandardCompare(title(b))
             return order != .orderedSame ? order == .orderedAscending : a.kind.rawValue < b.kind.rawValue
+        }
+    }
+}
+
+/// Un paquet des tendances : ce que montre la ligne, et ses chiffres.
+struct TrendRow: Identifiable {
+    let result: SearchResult
+    let trend: TrendItem
+    var id: String { result.id }
+}
+
+enum TrendList {
+    case popular, rising
+
+    var title: String { self == .popular ? tr("Les plus installées") : tr("En hausse") }
+    var symbol: String { self == .popular ? "chart.bar.fill" : "chart.line.uptrend.xyaxis" }
+    var period: String {
+        self == .popular ? tr("Installations des 30 derniers jours")
+                         : tr("30 derniers jours, comparés aux deux mois d'avant")
+    }
+    var help: String {
+        self == .popular ? tr("Les plus installées ces 30 derniers jours, parmi celles qui ne sont pas sur ce Mac.")
+                         : tr("Leur part des installations a le plus grandi ces 30 derniers jours, par rapport aux deux mois d'avant.")
+    }
+}
+
+/// Ligne des tendances : rang, icône, nom et description, puis le chiffre qui la place dans sa liste
+/// (installations du mois, ou hausse).
+struct TrendRowView: View {
+    let row: TrendRow
+    let list: TrendList
+    let rank: Int
+    var homepage: String?
+    @Environment(\.backgroundProminence) private var prominence
+
+    var body: some View {
+        let r = row.result
+        let selected = prominence == .increased
+        HStack(spacing: 10) {
+            if list == .popular {
+                // Le podium en ambre, le reste en retrait : le classement se lit d'un coup d'œil.
+                Text(rank.formatted())
+                    .font(.title3.weight(.semibold)).monospacedDigit()
+                    .foregroundStyle(selected ? AnyShapeStyle(.primary)
+                                     : rank <= 3 ? AnyShapeStyle(ReadableColor.amber) : AnyShapeStyle(.tertiary))
+                    .frame(minWidth: 22, alignment: .trailing)
+                    .accessibilityHidden(true)
+            }
+            PackageIcon(kind: r.kind, appPath: nil, homepage: homepage, size: 32)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 6) {
+                    Text(r.displayName.isEmpty ? r.name : r.displayName).fontWeight(.medium)
+                        .lineLimit(1).layoutPriority(1)
+                    if !r.displayName.isEmpty {
+                        Text(r.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                if !r.desc.isEmpty {
+                    Text(r.desc).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 8)
+            figure(selected: selected).fixedSize()
+        }
+        .padding(.vertical, 3)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    @ViewBuilder private func figure(selected: Bool) -> some View {
+        switch list {
+        case .popular:
+            Text(row.trend.installs.formatted(.number.notation(.compactName).locale(L10n.locale)))
+                .font(.callout).monospacedDigit()
+                .foregroundStyle(.secondary)
+                .help(installsText)
+        case .rising:
+            HStack(spacing: 3) {
+                Image(systemName: "arrow.up.right").accessibilityHidden(true)
+                Text(riseText)
+            }
+            .font(.caption.weight(.semibold)).monospacedDigit()
+            .foregroundStyle(selected ? AnyShapeStyle(.primary) : AnyShapeStyle(ReadableColor.amber))
+            .padding(.horizontal, 7).padding(.vertical, 2)
+            .background(Capsule().fill(selected ? AnyShapeStyle(.quaternary)
+                                       : AnyShapeStyle(Color(nsColor: ReadableColor.beer).opacity(0.16))))
+            .help(tr("Part des installations ces 30 derniers jours, comparée aux deux mois d'avant"))
+        }
+    }
+
+    private var installsText: String {
+        tr("%@ installations ces 30 derniers jours", row.trend.installs.formatted(.number.locale(L10n.locale)))
+    }
+
+    private var riseText: String {
+        (row.trend.rise - 1).formatted(.percent.precision(.fractionLength(0)).sign(strategy: .always())
+            .locale(L10n.locale))
+    }
+
+    private var accessibilityText: String {
+        let r = row.result
+        let name = r.displayName.isEmpty ? r.name : r.displayName
+        switch list {
+        case .popular: return "\(rank). \(name), \(installsText). \(r.desc)"
+        case .rising: return "\(name), \(tr("en hausse de %@", riseText)). \(r.desc)"
+        }
+    }
+}
+
+/// Menu contextuel et double-clic d'une liste de résultats.
+private struct ResultMenu: ViewModifier {
+    @ObservedObject private var ui = WindowState.shared
+    let items: [SearchResult]
+    let summaries: [String: CaskSummary]
+    let details: PackageDetails?
+    let detailsID: String?
+
+    func body(content: Content) -> some View {
+        content.contextMenu(forSelectionType: String.self) { ids in
+            if ids.count == 1, let r = items.first(where: { $0.id == ids.first }) {
+                SearchResultMenu(result: r, summary: summaries[r.id], details: detailsID == r.id ? details : nil)
+            }
+        } primaryAction: { ids in
+            // Double-clic ou Retour : rouvrir l'inspecteur s'il a été masqué.
+            if !ids.isEmpty { ui.revealInspector() }
         }
     }
 }

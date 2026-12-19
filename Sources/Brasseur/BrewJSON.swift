@@ -246,11 +246,13 @@ enum BrewParser {
         var result: [String: CaskSummary] = [:]
         for f in root.formulae ?? [] {
             result[BrewPackage.makeID(.formula, f.name)] = CaskSummary(homepage: f.homepage, needsAdmin: false,
-                                                                       desc: f.desc ?? "")
+                                                                       desc: f.desc ?? "",
+                                                                       retired: f.deprecated == true || f.disabled == true)
         }
         for c in root.casks ?? [] {
             result[BrewPackage.makeID(.cask, c.token)] = CaskSummary(
-                homepage: c.homepage, needsAdmin: (c.artifacts ?? []).contains { $0.needsAdmin }, desc: c.desc ?? "")
+                homepage: c.homepage, needsAdmin: (c.artifacts ?? []).contains { $0.needsAdmin }, desc: c.desc ?? "",
+                displayName: c.name?.first ?? "", retired: c.deprecated == true || c.disabled == true)
         }
         return result
     }

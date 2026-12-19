@@ -49,6 +49,9 @@ enum ReadableColor {
     static let orange = make(.systemOrange)
     static let red = make(.systemRed)
     static let green = make(.systemGreen)
+    /// L'ambre de la bière de la chope (BeerMug.swift), couleur de la marque.
+    static let beer = NSColor(srgbRed: 0.91, green: 0.57, blue: 0.18, alpha: 1)
+    static let amber = make(beer)
 
     /// Contraste minimal visé, celui du texte courant (WCAG AA).
     static let minimumContrast: CGFloat = 4.5

@@ -1,6 +1,6 @@
 import Foundation
 
-enum PackageKind: String, Hashable, Sendable {
+enum PackageKind: String, Hashable, Sendable, Codable {
     case formula, cask
 
     /// Un seul couple de mots dans toute l'interface : « App » pour un cask, « Formule » pour une formule.
@@ -146,6 +146,10 @@ struct CaskSummary: Sendable {
     let homepage: String?
     let needsAdmin: Bool
     var desc = ""
+    /// Nom de l'app (« Visual Studio Code ») ; vide pour une formule.
+    var displayName = ""
+    /// Obsolète ou désactivé dans Homebrew : rien à proposer.
+    var retired = false
 }
 
 struct LogLine: Identifiable, Sendable {

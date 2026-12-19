@@ -6,6 +6,7 @@ enum SelfTest {
     static func run() {
         if CommandLine.arguments.contains("--delay-test") { exit(ReleaseDelayTest.run() ? 0 : 1) }
         if CommandLine.arguments.contains("--deps-test") { exit(DependentsTest.run() ? 0 : 1) }
+        if CommandLine.arguments.contains("--trends-test") { exit(trendsTest() ? 0 : 1) }
         if CommandLine.arguments.contains("--password-test") { passwordTest() }
         guard let runner = BrewRunner() else { print("brew introuvable"); exit(1) }
         if CommandLine.arguments.contains("--askpass-test") { askpassTest(); exit(0) }
@@ -133,6 +134,56 @@ extension SelfTest {
 
 extension SelfTest {
     /// Lit les services comme la section Services (brew, launchctl, netstat) et vérifie la lecture des ports.
+    /// Les pièges des statistiques de Homebrew, sur des chiffres inventés, puis les vraies listes du jour.
+    static func trendsTest() -> Bool {
+        var ok = true
+        func check(_ label: String, _ condition: Bool) {
+            print("\(condition ? "ok" : "ÉCHEC") \(label)")
+            if !condition { ok = false }
+        }
+        func analytics(_ key: String, _ total: Int, _ counts: [(String, Int)]) -> HomebrewTrendsSource.Analytics {
+            let items = counts.map { "{\"\(key)\": \"\($0.0)\", \"count\": \"\($0.1.formatted(.number.locale(Locale(identifier: "en_US"))))\"}" }
+            let json = "{\"total_count\": \(total), \"items\": [\(items.joined(separator: ","))]}"
+            return try! JSONDecoder().decode(HomebrewTrendsSource.Analytics.self, from: Data(json.utf8))
+        }
+        // Apps : 1 000 000 installations sur 30 jours, 3 000 000 sur 90 (2 000 000 sur les 60 jours d'avant).
+        let casks30 = analytics("cask", 1_000_000, [("big", 100_000), ("steady", 20_000), ("riser", 10_000),
+                                                    ("some/tap/linux-app", 50_000), ("microsoft-auto-update", 40_000),
+                                                    ("big@latest", 30_000), ("newcomer", 600), ("tiny", 100)])
+        let casks90 = analytics("cask", 3_000_000, [("big", 300_000), ("steady", 60_000), ("riser", 12_000),
+                                                    ("some/tap/linux-app", 50_000), ("microsoft-auto-update", 40_000),
+                                                    ("big@latest", 30_000), ("newcomer", 600), ("tiny", 300)])
+        let requested30 = analytics("formula", 2_000_000, [("tool", 40_000), ("libthing", 30_000), ("python@3.14", 20_000), ("python@3.13", 10_000)])
+        let requested90 = analytics("formula", 6_000_000, [("tool", 120_000), ("libthing", 90_000), ("python@3.14", 30_000), ("python@3.13", 30_000)])
+        let installs30 = analytics("formula", 5_000_000, [("tool", 41_000), ("libthing", 300_000), ("python@3.14", 25_000), ("python@3.13", 12_000)])
+        let t = HomebrewTrendsSource.compute(casks: (casks30, casks90), formulae: (requested30, requested90), formulaeInstalls: installs30)
+        let popular = t.popular.map(\.id), rising = t.rising.map(\.id)
+        print("populaires : \(popular)\nen hausse : \(rising)")
+        check("rangées par nombre d'installations : big, tool, steady", Array(popular.prefix(3)) == ["cask:big", "formula:tool", "cask:steady"])
+        check("tap tiers écarté", !popular.contains("cask:some/tap/linux-app"))
+        check("composant d'une autre app écarté", !popular.contains("cask:microsoft-auto-update"))
+        check("big@latest écarté, big existe", !popular.contains("cask:big@latest"))
+        check("bibliothèque installée surtout comme dépendance écartée", !popular.contains("formula:libthing"))
+        check("une seule édition de python, la plus installée", popular.contains("formula:python@3.14") && !popular.contains("formula:python@3.13"))
+        check("trop peu installé : écarté", !popular.contains("cask:tiny"))
+        check("riser en hausse (1 % contre 0,1 %)", rising.first == "cask:riser")
+        check("même part qu'avant : pas en hausse", !rising.contains("cask:big") && !rising.contains("cask:steady"))
+        check("tout nouveau mais peu installé : pas de hausse infinie", !rising.contains("cask:newcomer"))
+        check("python@3.13 n'est pas monté en hausse à la place de 3.14", !rising.contains("formula:python@3.13"))
+
+        guard CommandLine.arguments.contains("--live") else { return ok }
+        let done = DispatchSemaphore(value: 0)
+        Task.detached {
+            if let live = await HomebrewTrendsSource.current(online: true) {
+                print("\nAujourd'hui, les plus installées : " + live.popular.prefix(15).map(\.id).joined(separator: ", "))
+                print("En hausse : " + live.rising.prefix(15).map(\.id).joined(separator: ", "))
+            } else { print("statistiques introuvables") }
+            done.signal()
+        }
+        done.wait()
+        return ok
+    }
+
     static func servicesTest(_ runner: BrewRunner) -> Bool {
         var ok = true
         func check(_ label: String, _ condition: Bool) {

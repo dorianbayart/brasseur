@@ -1484,6 +1484,21 @@ final class AppModel: ObservableObject {
 
     // MARK: Recherche (lecture seule, hors file)
 
+    /// Paquets à découvrir quand la recherche est vide, réduits à ceux que brew connaît sur ce Mac :
+    /// un paquet supprimé ou renommé ferait échouer tout l'appel `brew info` qui suit.
+    func trends() async -> HomebrewTrends? {
+        guard let runner, let trends = await HomebrewTrendsSource.current(online: isOnline) else { return nil }
+        async let casks = runner.run(["casks"], timeout: 60)
+        async let formulae = runner.run(["formulae"], timeout: 60)
+        let (c, f) = await (casks, formulae)
+        func names(_ r: CommandResult) -> Set<String> {
+            Set(r.stdoutString.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) })
+        }
+        let known: [PackageKind: Set<String>] = [.cask: names(c), .formula: names(f)]
+        func keep(_ list: [TrendItem]) -> [TrendItem] { list.filter { known[$0.kind]?.contains($0.name) == true } }
+        return HomebrewTrends(popular: keep(trends.popular), rising: keep(trends.rising))
+    }
+
     func search(_ query: String) async -> Result<[SearchResult], Error> {
         guard let runner else { return .success([]) }
         // `--desc` cherche dans le nom et la description des casks, mais seulement dans la description

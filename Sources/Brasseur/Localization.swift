@@ -332,6 +332,19 @@ private let englishStrings: [String: String] = [
     "elle ne passe pas la vérification Gatekeeper de macOS.": "it does not pass the macOS Gatekeeper check.",
     "Recherche impossible": "Search failed",
     "Rechercher dans Homebrew": "Search Homebrew",
+    "Les plus installées": "Most installed",
+    "En hausse": "Rising",
+    "Installations des 30 derniers jours": "Installs in the last 30 days",
+    "30 derniers jours, comparés aux deux mois d'avant": "Last 30 days, compared with the two months before",
+    "D'après les statistiques publiques de Homebrew": "From Homebrew's public analytics",
+    "Les plus installées ces 30 derniers jours, parmi celles qui ne sont pas sur ce Mac.":
+        "Most installed in the last 30 days, among those not on this Mac.",
+    "Leur part des installations a le plus grandi ces 30 derniers jours, par rapport aux deux mois d'avant.":
+        "Their share of installs grew the most in the last 30 days, compared with the two months before.",
+    "Part des installations ces 30 derniers jours, comparée aux deux mois d'avant":
+        "Share of installs in the last 30 days, compared with the two months before",
+    "%@ installations ces 30 derniers jours": "%@ installs in the last 30 days",
+    "en hausse de %@": "up %@",
     "installé": "installed",
     "Installé": "Installed",
     "Installer": "Install",
