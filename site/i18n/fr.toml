@@ -42,6 +42,7 @@ updates = "Fenêtre de Brasseur avec les mises à jour Homebrew disponibles pour
 menu = "Menu de Brasseur dans la barre des menus de macOS pendant une mise à jour Homebrew : une chope de bière qui se remplit, et l'état de chaque paquet"
 settings = "Réglages de Brasseur : vérification et mise à jour automatiques de Homebrew, délai avant de mettre à jour une app, fermeture et relance des apps ouvertes, redémarrage des services brew"
 installed = "Liste des paquets Homebrew installés dans Brasseur, avec la version et la taille de chaque formule et de chaque cask"
+services = "Section Services de Brasseur : chaque service brew avec son état, ses ports, son lancement à l'ouverture de session, et un bouton Démarrer ou Arrêter"
 search = "Recherche d'un paquet Homebrew dans Brasseur, avec sa fiche et le bouton Installer"
 og = "Brasseur, Homebrew en pilote automatique : une app de la barre des menus de macOS qui met Homebrew à jour toute seule"
 
@@ -99,7 +100,8 @@ items = [
   "**Les paquets épinglés ou ignorés** (`brew pin`, ou d'un clic droit) sont exclus des mises à jour groupées.",
   "**Un délai avant de mettre à jour une app**, si vous le voulez : 24 h ou 3 jours après sa sortie, pour réduire le risque d'installer une version infectée.",
   "**La liste de vos apps**, à exporter puis à importer sur un autre Mac pour y installer les mêmes.",
-  "**Une vraie interface pour Homebrew :** mises à jour, paquets installés, recherche, installation, désinstallation, `brew doctor` et le journal en direct.",
+  "**Vos services brew**, depuis la fenêtre ou la barre des menus : ceux qui tournent, leurs ports, et s'ils se lancent à l'ouverture de session. On les démarre ou on les arrête en un clic.",
+  "**Une vraie interface pour Homebrew :** mises à jour, paquets installés, services, recherche, installation, désinstallation, `brew doctor` et le journal en direct.",
   "**Quelques réglages clairs :** fréquence des vérifications, mise à jour automatique, apps ouvertes, services, lancement à l'ouverture de session.",
 ]
 
@@ -131,6 +133,10 @@ text = "Quelques options claires, rien de plus."
 title = "Paquets installés"
 text = "La version et la taille de chaque paquet, des filtres par type ou par état, et la désinstallation (avec `--zap` pour les casks)."
 
+[shots.services]
+title = "Services"
+text = "Chaque service brew, s'il tourne, et sur quels ports. On le démarre, on l'arrête, et on choisit s'il se lance à l'ouverture de session, ici ou depuis la barre des menus."
+
 [shots.search]
 title = "Rechercher et installer"
 text = "On cherche dans les formules et les casks, on lit la fiche, on installe en un clic."
@@ -152,6 +158,7 @@ unknown = "Non précisé"
 auto = "Met à jour tout seul"
 in_use = "Ne touche pas aux apps et aux outils utilisés"
 services = "Redémarre les services mis à jour"
+manage_services = "Démarre et arrête les services"
 greedy = "Inclut les apps qui se mettent à jour elles-mêmes (`--greedy`)"
 delay = "Peut attendre avant d'installer une nouvelle version"
 gui = "Interface complète"
@@ -202,6 +209,13 @@ q = "Comment redémarrer un service brew après une mise à jour ?"
 guide = "restart-brew-services"
 a = [
   "Il faut lancer `brew services restart` avec le nom du service, après chaque mise à jour. Brasseur le fait pour vous, juste après avoir mis à jour un service démarré.",
+]
+
+[[faq.items]]
+q = "Comment voir les services brew qui tournent, et sur quel port ?"
+guide = "manage-brew-services"
+a = [
+  "`brew services list` montre ceux qui tournent, et `lsof -nP -iTCP -sTCP:LISTEN` les ports sur lesquels les programmes attendent des connexions. Dans Brasseur, la section **Services** montre les deux, et permet de démarrer ou d'arrêter un service, ou de choisir s'il se lance à l'ouverture de session. Les mêmes actions sont dans la barre des menus.",
 ]
 
 [[faq.items]]
@@ -288,7 +302,7 @@ h1 = "Brasseur, TopOff, AutoBrew, homebrew-autoupdate et BrewUI : le comparatif"
 lead = "Cinq outils gratuits pour garder Homebrew à jour sur Mac. Voici ce que fait chacun, et ce qu'il fait de mieux."
 summary = "Quel outil choisir pour garder Homebrew à jour : mise à jour automatique, apps utilisées, services, interface."
 published = 2026-12-11
-updated = 2026-12-17
+updated = 2026-12-19
 choose_title = "Lequel choisir ?"
 choose = [
   "**Vous voulez oublier les mises à jour, sans casser ce qui tourne :** Brasseur.",
@@ -368,7 +382,7 @@ text = [
 them_title = "Ce que BrewUI fait de mieux"
 them = [
   "Elle est faite par le projet Homebrew, et notarisée par Apple.",
-  "Elle démarre, arrête et redémarre les services à la main, et affiche `brew doctor` et la configuration.",
+  "Elle affiche `brew doctor` et la configuration.",
   "Elle fonctionne sur les Mac Intel.",
 ]
 us_title = "Ce que Brasseur fait de mieux"
@@ -376,6 +390,7 @@ us = [
   "Il met à jour tout seul, en arrière-plan.",
   "Il fonctionne dès macOS 15 Sequoia. BrewUI demande macOS 26.2 Tahoe.",
   "Il attend que les apps et les outils ne soient plus utilisés, et redémarre les services mis à jour.",
+  "Il montre les ports de chaque service, et ses services sont aussi dans la barre des menus.",
 ]
 
 [footer]

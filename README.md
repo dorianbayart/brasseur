@@ -42,7 +42,9 @@ or turned off there.
 - **Never breaks what's running:** a tool, app or service in use is upgraded once it's no
   longer in use. **Upgrade All** quits open apps cleanly, upgrades them, then relaunches
   them.
-- **Restarts brew services** after upgrading them.
+- **Manages brew services:** it restarts them after an upgrade, and shows which ones are
+  running, with their ports. Start or stop one, or choose whether it starts at login, from
+  the window or right from the menu bar.
 - **Takes care of apps installed without Homebrew:** Brasseur finds the ones Homebrew
   knows. Click **Adopt**, and they're updated with the rest. Your data and settings stay
   in place.
@@ -135,6 +137,18 @@ third-party taps, which Homebrew doesn't review, aren't selected for you. The on
 choose are installed one by one with `brew install`, and a failure doesn't stop the rest.
 App Store apps and VS Code extensions are ignored.
 
+**Managing services.** Brasseur reads your services with `brew services info --all --json`,
+and their ports with `netstat`, including the ports of the processes a service starts.
+**Start** runs a service for this session only (`brew services run`), unless it's set to
+start at login. **Stop** keeps that setting (`brew services stop --keep`). The **Launch at
+login** checkbox adds or removes the service's file in `~/Library/LaunchAgents` with
+`brew services start` or `brew services stop`. Homebrew only does that for a stopped service,
+so changing the setting restarts a running one. A service started with `sudo` starts with
+the Mac, and `brew services` doesn't see it without `sudo`: Brasseur reads it with
+`launchctl`, and asks for the administrator password when you click. In the menu bar, the
+**Services** menu stays open after an action, so you can stop a service, then take it off
+login.
+
 **Staying in the background.** Background commands run at low priority through
 `taskpolicy`, with `HOMEBREW_DOWNLOAD_CONCURRENCY=1`. Everything that changes brew goes
 through a single queue. **Stop** (⌘.) interrupts the current operation and empties the
@@ -197,6 +211,7 @@ Short guides on the website, with the exact commands:
 - [`brew update` vs `brew upgrade`: what's the difference?](https://brasseur.0xdba.dev/guides/brew-update-vs-brew-upgrade/)
 - [`brew upgrade --greedy`: update Chrome, Slack and VS Code](https://brasseur.0xdba.dev/guides/brew-upgrade-greedy/)
 - [How to restart brew services after an upgrade](https://brasseur.0xdba.dev/guides/restart-brew-services-after-upgrade/)
+- [How to manage brew services: ports, start, stop and launch at login](https://brasseur.0xdba.dev/guides/manage-brew-services/)
 - [`brew install --adopt`: manage an installed app with Homebrew](https://brasseur.0xdba.dev/guides/brew-install-adopt/)
 - [Brewfile: reinstall your Homebrew apps on a new Mac](https://brasseur.0xdba.dev/guides/homebrew-new-mac-brewfile/)
 

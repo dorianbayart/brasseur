@@ -42,6 +42,7 @@ updates = "Brasseur window listing the available Homebrew updates for apps and f
 menu = "Brasseur menu in the macOS menu bar during a Homebrew upgrade: a beer mug filling up, and the status of each package"
 settings = "Brasseur settings: automatic Homebrew update checks, automatic upgrades, delay before upgrading an app, quit and relaunch open apps, restart brew services"
 installed = "Brasseur list of installed Homebrew packages, with the version and size of each formula and cask"
+services = "Brasseur Services section: each brew service with its status, its ports, whether it starts at login, and a Start or Stop button"
 search = "Searching Homebrew formulae and casks in Brasseur, with the package details and the Install button"
 og = "Brasseur, Homebrew on autopilot: a macOS menu bar app that updates Homebrew automatically"
 
@@ -99,7 +100,8 @@ items = [
   "**Pinned or ignored packages** (`brew pin`, or a right-click) are left out of bulk upgrades.",
   "**A delay before upgrading an app**, if you want one: 24 hours or 3 days after its release, to lower the risk of installing a compromised version.",
   "**Your list of apps**, to export, then import on another Mac to install the same ones there.",
-  "**A full Homebrew GUI:** updates, installed packages, search, install, uninstall, `brew doctor` and the live log.",
+  "**Your brew services**, from the window or the menu bar: which ones are running, their ports, and whether they start at login. Start or stop them in one click.",
+  "**A full Homebrew GUI:** updates, installed packages, services, search, install, uninstall, `brew doctor` and the live log.",
   "**A few clear settings:** check frequency, automatic upgrades, open apps, services, launch at login.",
 ]
 
@@ -131,6 +133,10 @@ text = "A few clear options, nothing more."
 title = "Installed packages"
 text = "The version and size of every package, filters by type or state, and uninstall (with `--zap` for casks)."
 
+[shots.services]
+title = "Services"
+text = "Every brew service, whether it's running, and on which ports. Start it, stop it, and choose whether it starts at login, here or from the menu bar."
+
 [shots.search]
 title = "Search and install"
 text = "Search formulae and casks, read the details, install in one click."
@@ -152,6 +158,7 @@ unknown = "Not documented"
 auto = "Updates on its own"
 in_use = "Leaves apps and tools in use alone"
 services = "Restarts upgraded services"
+manage_services = "Starts and stops services"
 greedy = "Includes apps that update themselves (`--greedy`)"
 delay = "Can wait before installing a new version"
 gui = "Full interface"
@@ -202,6 +209,13 @@ q = "How do I restart brew services after an upgrade?"
 guide = "restart-brew-services"
 a = [
   "Run `brew services restart` with the service's name after each upgrade. Brasseur does it for you, right after upgrading a running service.",
+]
+
+[[faq.items]]
+q = "How do I see which brew services are running, and on which port?"
+guide = "manage-brew-services"
+a = [
+  "`brew services list` shows which ones are running, and `lsof -nP -iTCP -sTCP:LISTEN` the ports programs listen on. In Brasseur, the **Services** section shows both, and lets you start or stop a service, or choose whether it starts at login. The same actions are in the menu bar.",
 ]
 
 [[faq.items]]
@@ -288,7 +302,7 @@ h1 = "Brasseur vs TopOff, AutoBrew, homebrew-autoupdate and BrewUI"
 lead = "Five free tools that help keep Homebrew up to date on a Mac. Here's what each one does, and what it does better."
 summary = "Which tool to pick to keep Homebrew up to date: automatic updates, apps in use, services, interface."
 published = 2026-12-11
-updated = 2026-12-17
+updated = 2026-12-19
 choose_title = "Which one should you pick?"
 choose = [
   "**You want to forget about updates, without breaking what's running:** Brasseur.",
@@ -368,7 +382,7 @@ text = [
 them_title = "Where BrewUI is ahead"
 them = [
   "Made by the Homebrew project, and notarized by Apple.",
-  "Starts, stops and restarts services by hand, and shows `brew doctor` and the configuration.",
+  "Shows `brew doctor` and the configuration.",
   "Works on Intel Macs.",
 ]
 us_title = "Where Brasseur is ahead"
@@ -376,6 +390,7 @@ us = [
   "It upgrades on its own, in the background.",
   "Runs from macOS 15 Sequoia; BrewUI needs macOS 26.2 Tahoe.",
   "It waits for apps and tools in use, and restarts upgraded services.",
+  "It shows the ports of each service, and its services are in the menu bar too.",
 ]
 
 [footer]

@@ -85,6 +85,7 @@ WIDTHS = {
     "search": [640, 1032, 1600, 2064],
     "menu": [487, 974],
     "settings": [640, 1032, 1600, 2064],
+    "services": [640, 1032, 1600, 2064],
 }
 
 
@@ -321,6 +322,7 @@ SIZES = {
     "search": "(min-width: 1120px) 1040px, 94vw",
     "menu": "(min-width: 860px) 487px, 94vw",
     "settings": "(min-width: 1120px) 1040px, 94vw",
+    "services": "(min-width: 1120px) 1040px, 94vw",
 }
 
 

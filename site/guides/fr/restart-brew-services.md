@@ -7,7 +7,7 @@ h1 = "Comment redémarrer un service brew après une mise à jour"
 description = "Après brew upgrade, un service comme PostgreSQL, Redis ou nginx garde l'ancienne version tant qu'il n'est pas redémarré. Les commandes pour le redémarrer."
 summary = "Un service mis à jour fait tourner l'ancienne version tant qu'il n'est pas redémarré. Comment le vérifier et le redémarrer avec `brew services`."
 published = 2026-12-11
-updated = 2026-12-11
+updated = 2026-12-19
 +++
 ## Pourquoi redémarrer
 
@@ -31,7 +31,7 @@ brew services restart postgresql@16
 brew services restart --all
 ```
 
-`restart` arrête le service si besoin, le relance, et l'inscrit pour qu'il démarre à l'ouverture de session. Un service lancé avec `sudo` se redémarre aussi avec `sudo`.
+`restart` arrête le service si besoin, puis le relance. Il ne change pas le lancement à l'ouverture de session : un service démarré avec `brew services run` ne se lancera toujours pas. Un service lancé avec `sudo` se redémarre aussi avec `sudo`.
 
 ## Après chaque mise à jour
 
@@ -44,3 +44,5 @@ brew outdated --formula
 ## Avec Brasseur
 
 Brasseur redémarre un service démarré juste après l'avoir mis à jour. La mise à jour automatique ne touche pas à un service qui tourne : il est mis à jour quand vous cliquez sur **Tout mettre à jour**, ou une fois arrêté.
+
+Sa section **Services** montre aussi les services qui tournent et leurs ports, et permet de les démarrer ou de les arrêter : voir [comment gérer les services brew](/fr/guides/gerer-les-services-brew/).

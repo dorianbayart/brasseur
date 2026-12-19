@@ -44,7 +44,10 @@ qui n'est pas utilisé. Les deux se règlent ou se désactivent au même endroit
 - **Il ne casse jamais ce qui tourne :** un outil, une app ou un service utilisé n'est mis
   à jour qu'une fois que vous ne vous en servez plus. **Tout mettre à jour** ferme
   proprement les apps ouvertes, les met à jour, puis les relance.
-- **Il redémarre les services brew** après leur mise à jour.
+- **Il gère les services brew :** il les redémarre après leur mise à jour, et montre ceux
+  qui tournent, avec leurs ports. Démarrez ou arrêtez un service, ou choisissez s'il se
+  lance à l'ouverture de session, depuis la fenêtre ou directement depuis la barre des
+  menus.
 - **Il s'occupe aussi des apps installées à la main :** Brasseur repère celles que Homebrew
   connaît. Un clic sur **Confier**, et elles sont mises à jour avec le reste. Vos données
   et vos réglages restent en place.
@@ -147,6 +150,19 @@ d'avance. Ceux que vous choisissez sont installés un par un avec `brew install`
 échec n'arrête pas les suivants. Les apps de l'App Store et les extensions VS Code sont
 ignorées.
 
+**Gérer les services.** Brasseur lit vos services avec `brew services info --all --json`, et
+leurs ports avec `netstat`, y compris ceux des programmes qu'un service lance.
+**Démarrer** lance un service pour cette session seulement (`brew services run`), sauf s'il
+est réglé pour se lancer à l'ouverture de session. **Arrêter** garde ce réglage
+(`brew services stop --keep`). La case **Lancer à l'ouverture de session** ajoute ou retire
+le fichier du service dans `~/Library/LaunchAgents`, avec `brew services start` ou
+`brew services stop`. Homebrew ne le fait que pour un service arrêté : changer ce réglage
+redémarre donc un service qui tourne. Un service lancé avec `sudo` démarre avec le Mac, et
+`brew services` ne le voit pas sans `sudo` : Brasseur le lit avec `launchctl`, et demande
+le mot de passe administrateur au moment du clic. Dans la barre des menus, le menu
+**Services** reste ouvert après une action : on peut arrêter un service, puis l'empêcher de
+se lancer à l'ouverture de session, sans rouvrir le menu.
+
 **Rester en arrière-plan.** Les commandes lancées en fond tournent en priorité basse
 avec `taskpolicy`, et avec `HOMEBREW_DOWNLOAD_CONCURRENCY=1`. Tout ce qui modifie brew
 passe par une seule file. **Arrêter** (⌘.) interrompt l'opération en cours et vide la
@@ -212,6 +228,7 @@ Des guides courts sur le site, avec les commandes exactes :
 - [`brew update` ou `brew upgrade` : quelle différence ?](https://brasseur.0xdba.dev/fr/guides/brew-update-ou-brew-upgrade/)
 - [`brew upgrade --greedy` : mettre à jour Chrome, Slack et VS Code](https://brasseur.0xdba.dev/fr/guides/brew-upgrade-greedy/)
 - [Redémarrer un service brew après une mise à jour](https://brasseur.0xdba.dev/fr/guides/redemarrer-les-services-brew/)
+- [Gérer les services brew : ports, démarrage, arrêt et lancement à l'ouverture de session](https://brasseur.0xdba.dev/fr/guides/gerer-les-services-brew/)
 - [`brew install --adopt` : gérer une app déjà installée avec Homebrew](https://brasseur.0xdba.dev/fr/guides/brew-install-adopt/)
 - [Brewfile : réinstaller ses apps sur un nouveau Mac](https://brasseur.0xdba.dev/fr/guides/installer-ses-apps-sur-un-nouveau-mac/)
 

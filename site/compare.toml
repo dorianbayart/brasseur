@@ -39,7 +39,17 @@ cells = [
   "no",
   "no",
   "no",
-  { v = "no", en = "Start, stop and restart by hand", fr = "Démarrer, arrêter, redémarrer à la main" },
+  "no",
+]
+
+[[rows]]
+id = "manage_services"
+cells = [
+  { v = "yes", en = "With their ports, from the window or the menu bar", fr = "Avec leurs ports, depuis la fenêtre ou la barre des menus" },
+  "no",
+  "no",
+  "no",
+  { v = "yes", en = "In its window, without ports", fr = "Dans sa fenêtre, sans les ports" },
 ]
 
 [[rows]]
@@ -65,7 +75,7 @@ cells = [
 [[rows]]
 id = "gui"
 cells = [
-  { v = "yes", en = "Updates, installed, search, install, uninstall, app list export and import", fr = "Mises à jour, paquets installés, recherche, installation, désinstallation, export et import de la liste d'apps" },
+  { v = "yes", en = "Updates, installed, services, search, install, uninstall, app list export and import", fr = "Mises à jour, paquets installés, services, recherche, installation, désinstallation, export et import de la liste d'apps" },
   { v = "no", en = "Menu of updates and update history", fr = "Menu des mises à jour et historique" },
   { v = "partial", en = "Search and install for apps (casks) only", fr = "Recherche et installation pour les apps (casks) seulement" },
   { v = "no", en = "Command line", fr = "En ligne de commande" },
