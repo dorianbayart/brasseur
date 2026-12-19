@@ -7,7 +7,7 @@ h1 = "How to manage an already installed Mac app with Homebrew"
 description = "brew upgrade never updates an app you installed without Homebrew. How to hand it over with brew install --cask --adopt or --force, and keep your data."
 summary = "How to let Homebrew manage an app you downloaded yourself, with `--adopt` or `--force`, without losing your data."
 published = 2026-12-17
-updated = 2026-12-17
+updated = 2026-12-19
 +++
 ## Why let Homebrew manage the app
 
@@ -24,6 +24,8 @@ brew install dorianbayart/tap/brasseur
 ```
 
 It needs macOS 15 or later on an Apple silicon Mac.
+
+![The To Adopt section of Brasseur: two apps installed by hand, each with an Adopt button](guide-adopt)
 
 Click **Adopt**: Brasseur picks the right command, keeps a copy of the app while it works, and asks before closing an app that's open. From then on, it updates the app with the rest. A few apps, like VS Code or Spotify, wait for your password at each update.
 

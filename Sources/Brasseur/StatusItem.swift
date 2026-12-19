@@ -647,7 +647,11 @@ final class MenuActionView: NSView {
                                  withAttributes: [.font: Self.titleFont, .foregroundColor: color])
 
         let lineCenter = titleY + titleHeight / 2
-        if checked { drawSymbol("checkmark", center: Self.checkCenter, y: lineCenter, color: color, weight: .semibold) }
+        // Sans symbole, la coche prend sa place : alignée sur les icônes des lignes voisines.
+        if checked {
+            drawSymbol("checkmark", center: symbol == nil ? Self.symbolCenter : Self.checkCenter, y: lineCenter,
+                       color: color, weight: .semibold)
+        }
         if let symbol { drawSymbol(symbol, center: Self.symbolCenter, y: lineCenter, color: color, weight: .regular) }
     }
 

@@ -21,10 +21,14 @@ Certaines formules installent un programme fait pour tourner en arrière-plan : 
 brew install dorianbayart/tap/brasseur
 ```
 
+![La section Services de Brasseur : chaque service brew avec son état, ses ports, son lancement à l'ouverture de session, et un bouton Démarrer ou Arrêter](guide-services)
+
 - **Démarrer** et **Arrêter** ne changent pas le lancement à l'ouverture de session.
 - La case **Lancer à l'ouverture de session** ne change que ce réglage, et redémarre le service s'il tourne.
 - Les mêmes actions sont dans la barre des menus, sous **Services**. Le menu reste ouvert après chacune : arrêtez un service, puis empêchez-le de se lancer à l'ouverture de session, sans rouvrir le menu.
 - Un service lancé avec `sudo` est aussi dans la liste. Brasseur demande le mot de passe administrateur au moment du clic.
+
+![Le menu de Brasseur dans la barre des menus, sous-menu Services ouvert : chaque service avec son état et ses ports, et pour syncthing les actions Arrêter, Redémarrer et Lancer à l'ouverture de session](guide-services-menu)
 
 Après une mise à jour, Brasseur [redémarre aussi les services qui tournent](/fr/guides/redemarrer-les-services-brew/), pour qu'ils utilisent la nouvelle version.
 

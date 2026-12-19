@@ -7,7 +7,7 @@ h1 = "How to update Homebrew automatically on a Mac"
 description = "Homebrew never upgrades your packages on its own. How to keep every app, formula and cask up to date automatically, without breaking what's running."
 summary = "Homebrew never upgrades anything on its own. How to keep every package up to date without thinking about it, and without breaking what's running."
 published = 2026-12-11
-updated = 2026-12-17
+updated = 2026-12-19
 +++
 ## What Homebrew does on its own
 
@@ -43,6 +43,8 @@ Attackers sometimes slip malware into an app's update. That compromised version 
 
 - **No** (the default): security fixes arrive as early as possible, but so does a compromised version.
 - **24 hours** or **3 days**: every new version waits that long after its release. To skip the wait, click **Upgrade Now** next to the app.
+
+![Brasseur's settings, Updates tab: how often it checks, and Wait before upgrading an app set to No, 24 hours or 3 days](guide-settings)
 
 If an app releases versions so often that none gets through the delay, Brasseur installs the latest one after 7 days. Formulae never wait: that's where urgent fixes matter most, and Homebrew reviews and builds the ones in its official repository.
 

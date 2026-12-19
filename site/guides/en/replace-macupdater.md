@@ -7,7 +7,7 @@ h1 = "MacUpdater is discontinued: how to replace it"
 description = "MacUpdater was discontinued on January 1, 2026. How to replace it with Brasseur, a free and open-source app, and what to do about other apps."
 summary = "Brasseur is a free and open-source app that updates your Mac apps on its own. How to set it up, and what to do about the apps it doesn't update."
 published = 2026-12-17
-updated = 2026-12-17
+updated = 2026-12-19
 +++
 ## In short
 
@@ -50,6 +50,8 @@ Homebrew asks you to confirm, because Brasseur isn't in its official catalog. Pr
 ### 3. Let Homebrew adopt your apps
 
 Open Brasseur from the Applications folder. The **To Adopt** section lists the apps you installed yourself that Homebrew knows about. Click **Adopt** next to an app, or **Adopt All**.
+
+![The To Adopt section of Brasseur: two apps installed by hand, each with an Adopt button](guide-adopt)
 
 The app stays in your Applications folder, with your data and settings. If it's outdated, it's updated right away.
 

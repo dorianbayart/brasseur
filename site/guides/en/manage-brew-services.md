@@ -21,10 +21,14 @@ Some formulae come with a program meant to run in the background: a database lik
 brew install dorianbayart/tap/brasseur
 ```
 
+![The Services section of Brasseur: each brew service with its status, its ports, whether it launches at login, and a Start or Stop button](guide-services)
+
 - **Start** and **Stop** don't change whether the service starts at login.
 - The **Launch at login** checkbox changes only that, and restarts the service if it's running.
 - The same actions are in the menu bar, under **Services**. The menu stays open after each one: stop a service, then take it off login, without opening it again.
 - A service started with `sudo` is listed too. Brasseur asks for the administrator password when you click.
+
+![Brasseur's menu in the menu bar, with the Services submenu open: each service with its status and ports, and for syncthing the Stop, Restart and Launch at login actions](guide-services-menu)
 
 After an upgrade, Brasseur also [restarts the services that are running](/guides/restart-brew-services-after-upgrade/), so they run the new version.
 

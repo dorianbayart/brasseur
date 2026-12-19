@@ -87,6 +87,13 @@ WIDTHS = {
     "settings": [640, 1032, 1600, 2064],
     "services": [640, 1032, 1600, 2064],
 }
+# Les captures des guides, sans ombre : le CSS la dessine, et le bord de la fenêtre s'aligne sur le texte.
+GUIDE_WIDTHS = {
+    "guide-services": [684, 1368, 1840],
+    "guide-adopt": [684, 1368, 1840],
+    "guide-settings": [684, 1368, 1840],
+    "guide-services-menu": [560, 1120],
+}
 
 
 # --- Version ------------------------------------------------------------------------
@@ -195,9 +202,10 @@ def code_block(code, t):
             f'aria-live="polite" hidden>{c["label"]}</button></div>')
 
 
-def block_md(text, t):
+def block_md(text, t, image=None):
     """Le Markdown des guides : titres ## et ###, paragraphes, listes « - » et « 1. »,
-    blocs de commandes entre ```. Une ligne par élément de liste. Renvoie le HTML et le
+    blocs de commandes entre ```, captures « ![texte alternatif](nom) » seules sur leur ligne,
+    rendues par image(nom, texte). Une ligne par élément de liste. Renvoie le HTML et le
     sommaire : les titres ##, avec leurs sous-titres ###."""
     out, toc = [], []
     for chunk in re.split(r"(```.*?```)", text, flags=re.S):
@@ -207,9 +215,12 @@ def block_md(text, t):
         for block in re.split(r"\n\s*\n", chunk.strip()):
             lines = block.splitlines()
             heading = re.fullmatch(r"(#{2,3}) (.+)", block)
+            shot = re.fullmatch(r"!\[([^\]]+)\]\(([\w-]+)\)", block)
             if not lines:
                 continue
-            if heading:
+            if shot:
+                out.append(image(shot.group(2), shot.group(1)))
+            elif heading:
                 n, title = len(heading.group(1)), heading.group(2)
                 label = nowrap_options(inline_md(title))
                 entry = {"id": slugify(plain(title)), "label": label, "sub": []}
@@ -338,6 +349,25 @@ def build_image(lang, folder, texts, name):
     size = (img.width // 2, img.height // 2)
     return picture(variants, size, texts["alt"][name], SIZES[name], eager=(name == "hero"),
                    cls="hero-img" if name == "hero" else "")
+
+
+SHOTS = {}  # (langue, nom) -> (variantes, taille affichée) : chaque capture des guides n'est encodée qu'une fois.
+GUIDE_COLUMN = 684  # la largeur du texte des guides : 38em de 18px
+
+
+def guide_image(lang, name, alt):
+    """Une capture dans un guide : à sa taille réelle, sans dépasser la colonne du texte. Un clic
+    l'ouvre en grand, pour lire les détails d'une fenêtre réduite."""
+    if (lang, name) not in SHOTS:
+        img = Image.open(LANGS[lang]["images"] / f"{name}.png")
+        img.load()
+        variants = save_variants(img, name, GUIDE_WIDTHS[name], f"img/{lang}")
+        SHOTS[(lang, name)] = (variants, (img.width // 2, img.height // 2))
+    variants, size = SHOTS[(lang, name)]
+    shown = min(size[0], GUIDE_COLUMN)
+    sizes = f"(min-width: 960px) {shown}px, min({shown}px, calc(100vw - 32px))"
+    return (f'<figure class="guide-shot"><a href="{variants[-1][1]}.webp">'
+            f'{picture(variants, size, alt, sizes)}</a></figure>')
 
 
 def build_images(lang, folder, texts):
@@ -623,7 +653,7 @@ def build_pages(texts, guides, compare_data, ctx_common, tpl):
 
         # Guides
         for g in guide_list:
-            text, toc = block_md(g["body"], t)
+            text, toc = block_md(g["body"], t, lambda name, alt: guide_image(lang, name, alt))
             view = {**g, "html": text, "updated_label": long_date(g["updated"], lang)}
             related = [{"url": r["url"], "name": r["h1"]} for r in guide_list if r["id"] != g["id"]]
             related.append({"url": links["compare"], "name": cp["h1"]})

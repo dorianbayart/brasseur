@@ -7,7 +7,7 @@ h1 = "Comment gérer avec Homebrew une app déjà installée sur votre Mac"
 description = "Une app installée sans Homebrew n'est jamais mise à jour par brew upgrade. Comment la lui confier avec brew install --adopt ou --force, sans rien perdre."
 summary = "Comment faire gérer par Homebrew une app téléchargée à la main, avec `--adopt` ou `--force`, sans perdre vos données."
 published = 2026-12-17
-updated = 2026-12-17
+updated = 2026-12-19
 +++
 ## Pourquoi confier une app à Homebrew
 
@@ -24,6 +24,8 @@ brew install dorianbayart/tap/brasseur
 ```
 
 Il faut macOS 15 ou plus, sur un Mac Apple silicon.
+
+![La section À confier de Brasseur : deux apps installées à la main, chacune avec un bouton Confier](guide-adopt)
 
 Cliquez sur **Confier** : Brasseur choisit la bonne commande, garde une copie de l'app pendant l'opération, et demande votre accord avant de fermer une app ouverte. Ensuite, l'app est mise à jour avec les autres. Quelques apps, comme VS Code ou Spotify, attendent votre mot de passe à chaque mise à jour.
 

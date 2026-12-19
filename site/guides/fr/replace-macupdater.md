@@ -7,7 +7,7 @@ h1 = "MacUpdater n'est plus maintenu : comment le remplacer"
 description = "MacUpdater n'est plus maintenu depuis le 1er janvier 2026. Comment le remplacer par Brasseur, gratuit et libre, et que faire des autres apps."
 summary = "Brasseur, une app gratuite et libre, met vos apps à jour toute seule. Comment l'installer, et que faire des apps qu'elle ne met pas à jour."
 published = 2026-12-17
-updated = 2026-12-17
+updated = 2026-12-19
 +++
 ## En bref
 
@@ -50,6 +50,8 @@ Homebrew demande une confirmation, car Brasseur n'est pas dans son catalogue off
 ### 3. Confier vos apps à Homebrew
 
 Ouvrez Brasseur, dans le dossier Applications. La section **À confier** liste les apps que vous avez installées vous-même et que Homebrew connaît. Cliquez sur **Confier** à côté d'une app, ou sur **Tout confier**.
+
+![La section À confier de Brasseur : deux apps installées à la main, chacune avec un bouton Confier](guide-adopt)
 
 L'app reste dans le dossier Applications, avec vos données et vos réglages. Si elle est en retard, elle passe tout de suite à la dernière version.
 
