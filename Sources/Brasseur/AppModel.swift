@@ -242,6 +242,7 @@ final class AppModel: ObservableObject {
     func start() {
         guard !started else { return }
         started = true
+        observeWindows()
         applyDockPolicy()
         guard runner != nil else {
             loadError = tr("Homebrew n'est pas installé sur ce Mac (ni dans /opt/homebrew, ni dans /usr/local). Installez-le depuis brew.sh, puis relancez Brasseur.")
@@ -1602,8 +1603,29 @@ final class AppModel: ObservableObject {
     // MARK: Dock, notifications, ouverture de session
 
     /// La pastille de l'icône du Dock est tenue par DockTileController.
+    /// Sans « Afficher l'icône dans le Dock », Brasseur y passe quand même tant que sa fenêtre est ouverte,
+    /// comme une app normale (Dock, ⌘-Tab, barre des menus de l'app), et en sort quand elle se ferme.
     func applyDockPolicy() {
-        NSApp?.setActivationPolicy(showInDock ? .regular : .accessory)
+        guard let app = NSApp else { return }
+        let windowOpen = app.windows.contains { !($0 is NSPanel) && $0.canBecomeMain && ($0.isVisible || $0.isMiniaturized) }
+        let policy: NSApplication.ActivationPolicy = showInDock || windowOpen ? .regular : .accessory
+        guard app.activationPolicy() != policy else { return }
+        app.setActivationPolicy(policy)
+        // Sans cela, la barre des menus de l'app n'apparaît qu'après un passage par une autre app.
+        if policy == .regular && windowOpen { app.activate() }
+    }
+
+    private var windowObservers: [NSObjectProtocol] = []
+
+    /// Suit l'ouverture et la fermeture des fenêtres pour applyDockPolicy.
+    private func observeWindows() {
+        let center = NotificationCenter.default
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didBecomeMainNotification, NSWindow.willCloseNotification] {
+            windowObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                // À willClose, la fenêtre est encore visible : on attend qu'elle soit fermée.
+                DispatchQueue.main.async { MainActor.assumeIsolated { AppModel.shared.applyDockPolicy() } }
+            })
+        }
     }
 
     var launchAtLogin: Bool {
