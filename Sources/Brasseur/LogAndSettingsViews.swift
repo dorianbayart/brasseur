@@ -247,7 +247,13 @@ struct SettingsView: View {
             }
         }
         Section(tr("À propos")) {
-            LabeledContent(tr("Version"), value: AppDelegate.version)
+            LabeledContent(tr("Version")) {
+                HStack {
+                    Text(AppDelegate.version)
+                    Button(tr("Voir les nouveautés")) { ui.section = .whatsNew }
+                        .buttonStyle(.link)
+                }
+            }
             if let runner = model.runner {
                 LabeledContent("Homebrew", value: runner.brewPath)
             }

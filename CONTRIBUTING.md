@@ -56,6 +56,7 @@ administrator password, and apps that could be handed over to Homebrew.
 | `Sources/Brasseur/ControlServer.swift` | In the app: receives those commands and runs them through the same queue |
 | `Sources/Brasseur/ControlSocket.swift` | The Unix socket between the two, readable by the user only |
 | `Sources/Brasseur/Localization.swift` | Every interface text, in French and English |
+| `Sources/Brasseur/WhatsNew.swift` | The What's New section, read from `CHANGELOG.md` and `CHANGELOG.fr.md` |
 | `Sources/Brasseur/SelfTest.swift` | `--selftest` |
 | `Sources/Brasseur/ReleaseDelayTest.swift` | `--selftest --delay-test` |
 | `scripts/` | Build script and icon generator |
@@ -84,14 +85,26 @@ python3 site/build.py --serve   # then open http://localhost:8000
 
 ## Releasing a version
 
-Push a `v*` tag:
+First add the version at the top of `CHANGELOG.md` and `CHANGELOG.fr.md`, with the same
+heading in both (`## 1.7.0 — 2026-12-22`) and one short line per change: name the feature,
+don't describe it. The commits since the last tag are the starting point:
+
+```sh
+git log --format='- %s' "$(git describe --tags --abbrev=0)"..HEAD
+```
+
+Leave out what users don't see (website, README, screenshots, CI). The app shows these files
+in its What's New section, the website on its What's New page, and the release uses the
+English section as its notes.
+
+Then push a `v*` tag:
 
 ```sh
 git tag v1.0.1 && git push origin v1.0.1
 ```
 
 GitHub CI (`.github/workflows/release.yml`) builds the app and publishes a release with
-`Brasseur-<version>.zip` and generated release notes, then rebuilds the website with the
+`Brasseur-<version>.zip` and the notes from `CHANGELOG.md`, then rebuilds the website with the
 new version. Within the hour, the
 [dorianbayart/homebrew-tap](https://github.com/dorianbayart/homebrew-tap) tap moves to
 the new version, and Brasseur installs made with Homebrew update themselves.

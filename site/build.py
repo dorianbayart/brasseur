@@ -6,6 +6,7 @@
     python3 site/build.py --serve      # puis sert site/dist sur http://localhost:8000
 
 Le texte vit dans site/i18n/<langue>.toml et les guides dans site/guides/<langue>/*.md,
+les nouveautés dans CHANGELOG.md (anglais) et CHANGELOG.fr.md (français), à la racine du dépôt,
 la mise en page dans site/templates/*.html et site/style.css, le tableau de comparaison
 dans site/compare.toml. Les images viennent de
 docs/images/ (français), docs/images/en/ (anglais) et docs/images/badges/ (badges des
@@ -59,7 +60,10 @@ PATHS = {
     "home": {"en": "/", "fr": "/fr/"},
     "compare": {"en": "/compare/", "fr": "/fr/comparatif/"},
     "guides": {"en": "/guides/", "fr": "/fr/guides/"},
+    "changelog": {"en": "/whats-new/", "fr": "/fr/nouveautes/"},
 }
+# Les nouveautés de chaque langue : les mêmes que l'app lit (scripts/build.sh les y copie).
+CHANGELOGS = {"en": ROOT / "CHANGELOG.md", "fr": ROOT / "CHANGELOG.fr.md"}
 
 MONTHS = {
     "en": ["January", "February", "March", "April", "May", "June", "July", "August",
@@ -494,6 +498,32 @@ def load_guides():
     return dict(sorted(guides.items(), key=lambda kv: kv[1]["en"]["order"]))
 
 
+def load_changelog():
+    """Les versions de CHANGELOG.md et CHANGELOG.fr.md : « ## 1.6.0 — 2026-12-21 », puis une ligne
+    « - texte » par nouveauté. Les deux fichiers doivent avoir les mêmes versions, dans le même ordre."""
+    out = {}
+    for lang, path in CHANGELOGS.items():
+        releases = []
+        for line in path.read_text().splitlines():
+            head = re.fullmatch(r"## (\S+) — (\d{4}-\d{2}-\d{2})", line.strip())
+            if head:
+                d = datetime.date.fromisoformat(head.group(2))
+                releases.append({"version": head.group(1), "date": d.isoformat(), "day": d,
+                                 "date_label": long_date(d, lang), "id": "v" + head.group(1), "lines": []})
+            elif line.startswith("## "):
+                sys.exit(f"{path.name} : titre de version illisible : {line}")
+            elif line.startswith("- ") and releases:
+                releases[-1]["lines"].append(line[2:].strip())
+        if lang == "fr":
+            for r in releases:
+                r["lines"] = french_spacing(r["lines"])
+        out[lang] = releases
+    versions = {lang: [r["version"] for r in rs] for lang, rs in out.items()}
+    if len(set(map(tuple, versions.values()))) != 1:
+        sys.exit(f"CHANGELOG.md et CHANGELOG.fr.md n'ont pas les mêmes versions : {versions}")
+    return out
+
+
 def long_date(d, lang):
     month = MONTHS[lang][d.month - 1]
     return f"{month} {d.day}, {d.year}" if lang == "en" else f"{d.day} {month} {d.year}"
@@ -525,7 +555,7 @@ def article_ld(kind, headline, description, url, lang, published, updated):
     }
 
 
-def app_ld(lang, t, url, release):
+def app_ld(lang, t, url, release, release_notes):
     return {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
@@ -540,7 +570,7 @@ def app_ld(lang, t, url, release):
         "softwareVersion": release["version"],
         "downloadUrl": release["zip"],
         "installUrl": url + "#install",
-        "releaseNotes": release["url"],
+        "releaseNotes": release_notes,
         "license": "https://www.gnu.org/licenses/agpl-3.0.html",
         "isAccessibleForFree": True,
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
@@ -557,7 +587,7 @@ def write_page(path, text):
     dest.write_text(text)
 
 
-def build_pages(texts, guides, compare_data, ctx_common, tpl):
+def build_pages(texts, guides, compare_data, changelog, ctx_common, tpl):
     """Toutes les pages, dans chaque langue. Renvoie, pour le sitemap, les adresses de
     chaque page dans chaque langue et sa date de dernière modification."""
     release = ctx_common["release"]
@@ -566,13 +596,14 @@ def build_pages(texts, guides, compare_data, ctx_common, tpl):
         (PATHS["home"], site_date),
         (PATHS["compare"], texts["en"]["compare_page"]["updated"]),
         (PATHS["guides"], max(g["en"]["updated"] for g in guides.values())),
+        (PATHS["changelog"], changelog["en"][0]["day"]),
     ] + [({l: g[l]["path"] for l in LANGS}, g["en"]["updated"]) for g in guides.values()]
 
     for lang in LANGS:
         t = texts[lang]
         other = next(l for l in LANGS if l != lang)
         links = {k: PATHS[k][lang] for k in PATHS}
-        cp, gp = t["compare_page"], t["guides_page"]
+        cp, gp, np = t["compare_page"], t["guides_page"], t["changelog_page"]
         guide_list = [{**g[lang], "id": name, "url": g[lang]["path"]} for name, g in guides.items()]
         learn = [{"url": g["url"], "name": g["short"]} for g in guide_list]
         learn.append({"url": links["compare"], "name": cp["short"]})
@@ -587,6 +618,7 @@ def build_pages(texts, guides, compare_data, ctx_common, tpl):
             "compare": comparison(lang, t, compare_data),
             "cp": cp,
             "gp": gp,
+            "np": np,
         }
         base["cta"] = render(tpl["cta"], base)
         home_crumb = {"name": "Brasseur", "path": links["home"]}
@@ -662,7 +694,7 @@ def build_pages(texts, guides, compare_data, ctx_common, tpl):
                                     "table": render(tpl["table"], base)})
         page(PATHS["home"], body, t["meta"]["title"], t["meta"]["description"],
              og_title=t["meta"]["og_title"], og_description=t["meta"]["og_description"], og_type="website",
-             lds=[website_ld, app_ld(lang, t, url, release), faq_ld])
+             lds=[website_ld, app_ld(lang, t, url, release, BASE_URL + links["changelog"]), faq_ld])
 
         # Comparatif
         crumbs = [home_crumb, {"name": cp["short"], "path": links["compare"]}]
@@ -679,6 +711,11 @@ def build_pages(texts, guides, compare_data, ctx_common, tpl):
                    "description": gp["description"], "url": BASE_URL + links["guides"], "inLanguage": lang,
                    "hasPart": [{"@type": "TechArticle", "headline": g["h1"], "url": BASE_URL + g["url"]}
                                for g in guide_list]}])
+
+        # Nouveautés
+        body = render(tpl["changelog"], {**base, "releases": changelog[lang]})
+        page(PATHS["changelog"], body, np["title"], np["description"], og_type="website",
+             crumbs=[home_crumb, {"name": np["short"], "path": links["changelog"]}])
 
         # Guides
         for g in guide_list:
@@ -789,10 +826,11 @@ def main():
             if isinstance(cell, dict) and "fr" in cell:
                 cell["fr"] = french_spacing(cell["fr"])
     guides = load_guides()
+    changelog = load_changelog()
 
     build_icons()
     ctx_common["badges"] = build_badges()
-    pages = build_pages(texts, guides, compare_data, ctx_common, tpl)
+    pages = build_pages(texts, guides, compare_data, changelog, ctx_common, tpl)
     build_404(ctx_common, texts)
     build_sitemap(pages)
     (OUT / "CNAME").write_text(DOMAIN + "\n")

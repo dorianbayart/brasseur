@@ -195,6 +195,12 @@ private let englishStrings: [String: String] = [
     "Homebrew en pilote automatique": "Homebrew on autopilot",
     "À propos": "About",
     "Soutenir Brasseur": "Support Brasseur",
+    // Nouveautés
+    "Nouveautés": "What's New",
+    "Version %@": "Version %@",
+    "installée": "installed",
+    "La liste des nouveautés n'est pas dans cette copie de Brasseur.": "The list of what's new isn't in this copy of Brasseur.",
+    "Voir les nouveautés": "See What's New",
     "Questions fréquentes": "Frequently Asked Questions",
     "Mettre à jour Homebrew automatiquement": "Update Homebrew Automatically",
     "brew update ou brew upgrade": "brew update vs brew upgrade",

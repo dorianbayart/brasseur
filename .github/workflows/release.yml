@@ -59,7 +59,14 @@ jobs:
         run: |
           ZIP="Brasseur-${GITHUB_REF_NAME#v}.zip"
           ditto -c -k --keepParent build/Brasseur.app "$ZIP"
-          gh release create "$GITHUB_REF_NAME" "$ZIP" --title "Brasseur ${GITHUB_REF_NAME#v}" --generate-notes
+          # Notes de la release : la section de cette version dans CHANGELOG.md ; sans elle, celles de GitHub.
+          awk -v v="${GITHUB_REF_NAME#v}" '/^## / { on = ($2 == v); next } on' CHANGELOG.md | sed '/^$/d' > notes.md
+          if [ -s notes.md ]; then
+            gh release create "$GITHUB_REF_NAME" "$ZIP" --title "Brasseur ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          else
+            echo "::warning::Pas de section ${GITHUB_REF_NAME#v} dans CHANGELOG.md : notes générées par GitHub."
+            gh release create "$GITHUB_REF_NAME" "$ZIP" --title "Brasseur ${GITHUB_REF_NAME#v}" --generate-notes
+          fi
 
       - name: Ne garder que les 3 dernières releases
         if: github.ref_type == 'tag'

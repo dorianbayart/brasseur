@@ -136,7 +136,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .credits: aboutLinks,
             NSApplication.AboutPanelOptionKey(rawValue: "Copyright"): tr("Homebrew en pilote automatique"),
         ])
+        AboutLinkHandler.attach()
     }
+
+    /// Page des nouveautés sur le site : l'adresse du lien « Voir les nouveautés » du panneau À propos.
+    /// AboutLinkHandler l'ouvre dans la fenêtre ; s'il n'a pas pu s'accrocher au panneau, le site prend le relais.
+    static let whatsNewURL = HelpCommands.siteURL(en: "/whats-new/", fr: "/fr/nouveautes/")
 
     /// « Site · GitHub · Soutenir Brasseur », centré ; le site et le README s'ouvrent dans la langue de l'app.
     /// Le README liste les trois pages de don (GitHub Sponsors, Ko-fi, Liberapay).
@@ -153,7 +158,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             attributes[.link] = url
             return NSAttributedString(string: title, attributes: attributes)
         }
-        let text = NSMutableAttributedString(attributedString: link(tr("Site"), HelpCommands.siteURL(en: "/", fr: "/fr/")))
+        let text = NSMutableAttributedString(attributedString: link(tr("Voir les nouveautés"), whatsNewURL))
+        text.append(NSAttributedString(string: "\n", attributes: base))
+        text.append(link(tr("Site"), HelpCommands.siteURL(en: "/", fr: "/fr/")))
         let separator = NSAttributedString(string: "  ·  ", attributes: base)
         text.append(separator)
         text.append(link("GitHub", URL(string: HelpCommands.repository)))
@@ -161,6 +168,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         text.append(link(tr("Soutenir Brasseur"), URL(string: HelpCommands.repository
             + (L10n.isFrench ? "/blob/main/README.fr.md#soutenir-brasseur" : "/blob/main/README.md#support-brasseur"))))
         return text
+    }
+
+    /// Les nouveautés sont une section de la fenêtre principale.
+    @MainActor static func showWhatsNew() {
+        WindowState.shared.section = .whatsNew
+        showMainWindow()
     }
 
     /// Les réglages sont une section de la fenêtre principale.
@@ -296,4 +309,45 @@ private struct WindowMinimumSize: Layout {
 @MainActor
 enum WindowOpener {
     static var action: OpenWindowAction?
+}
+
+
+/// Le panneau À propos est celui de macOS : ses liens s'ouvrent dans le navigateur. Celui des nouveautés
+/// ouvre plutôt la section de la fenêtre : on se pose comme délégué du texte des crédits pour l'intercepter.
+@MainActor
+private final class AboutLinkHandler: NSObject, NSTextViewDelegate {
+    static let shared = AboutLinkHandler()
+
+    static func attach() {
+        guard let url = AppDelegate.whatsNewURL else { return }
+        for window in NSApp.windows where window.isVisible {
+            if let textView = textView(in: window.contentView, linking: url) {
+                textView.delegate = shared
+                return
+            }
+        }
+    }
+
+    /// Le texte des crédits : celui qui contient le lien des nouveautés.
+    private static func textView(in view: NSView?, linking url: URL) -> NSTextView? {
+        guard let view else { return nil }
+        if let textView = view as? NSTextView, let storage = textView.textStorage {
+            var found = false
+            storage.enumerateAttribute(.link, in: NSRange(location: 0, length: storage.length)) { value, _, stop in
+                if (value as? URL) == url { found = true; stop.pointee = true }
+            }
+            if found { return textView }
+        }
+        for sub in view.subviews {
+            if let textView = textView(in: sub, linking: url) { return textView }
+        }
+        return nil
+    }
+
+    func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
+        guard (link as? URL) == AppDelegate.whatsNewURL else { return false }
+        textView.window?.close()
+        AppDelegate.showWhatsNew()
+        return true
+    }
 }

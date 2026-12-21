@@ -23,6 +23,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/Brasseur" "$APP/Contents/MacOS/Brasseur"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp "$ICON" "$APP/Contents/Resources/AppIcon.icns"
+# Les nouveautés, lues par la section « Nouveautés » de la fenêtre (WhatsNew.swift).
+cp CHANGELOG.md CHANGELOG.fr.md "$APP/Contents/Resources/"
 # Langues déclarées : macOS choisit selon la langue du système (les textes sont dans Localization.swift).
 for lang in en fr; do mkdir -p "$APP/Contents/Resources/$lang.lproj" && : > "$APP/Contents/Resources/$lang.lproj/InfoPlist.strings"; done
 # Version fournie par la CI (tag v1.2.3 → 1.2.3) ; sinon celle de Info.plist.

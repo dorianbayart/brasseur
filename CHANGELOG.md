@@ -1,0 +1,87 @@
+# What's new
+
+[Français](CHANGELOG.fr.md)
+
+## 1.6.1 — 2026-12-21
+
+- A new What's New section shows what changes in each version.
+
+## 1.6.0 — 2026-12-21
+
+- Control Brasseur from the Terminal too, with the `brasseur` command.
+- AI assistants can now control Brasseur, through its MCP server.
+- Brasseur shows in the Dock and in ⌘-Tab while its window is open.
+
+## 1.5.2 — 2026-12-20
+
+- The Search section shows what's trending on Homebrew over the last 30 days.
+
+## 1.5.1 — 2026-12-19
+
+- Fixed: the checkmark in the services menu was misaligned.
+
+## 1.5.0 — 2026-12-19
+
+- Brasseur can now manage your brew services.
+- Touch ID can replace typing the administrator password.
+- Brasseur remembers the administrator password for 15 minutes, so it doesn't ask again.
+
+## 1.4.1 — 2026-12-19
+
+- Before you uninstall a package, its details show which packages need it.
+- A badge on the menu bar icon and the Dock icon shows how many updates are waiting.
+- Drop a Brewfile on the window to install its apps.
+- Apps can show their real icon, fetched from their website.
+- Fixed: an installed app from a third-party tap was offered for install.
+
+## 1.4.0 — 2026-12-18
+
+- No more granting Brasseur its macOS permissions again after every update.
+- Settings show the macOS permissions Brasseur needs, one click away.
+- Fixed: uninstalling an app stayed stuck after an interrupted attempt.
+
+## 1.3.2 — 2026-12-17
+
+- The About window links to the website, the code on GitHub and donations.
+
+## 1.3.1 — 2026-12-17
+
+- Settings open in the main window.
+- Choose how often Brasseur checks for updates.
+
+## 1.3.0 — 2026-12-17
+
+- For extra safety, apps can wait a few days after their release before being updated.
+- Export your app list to reinstall your apps on another Mac.
+
+## 1.2.0 — 2026-12-17
+
+- Brasseur finds the apps you installed by hand and hands them over to Homebrew, which keeps them up to date.
+
+## 1.1.0 — 2026-12-16
+
+- A new menu bar menu shows updates as they happen.
+
+## 1.0.4 — 2026-12-12
+
+- The About window shows Brasseur's version.
+
+## 1.0.3 — 2026-12-12
+
+- Brasseur has a new icon.
+
+## 1.0.2 — 2026-12-12
+
+- Brasseur asks before quitting an app to update it.
+- A panel shows the details of each package.
+- The log shows up faster.
+
+## 1.0.1 — 2026-12-10
+
+- Installed with Homebrew, Brasseur updates itself.
+- Automatic updates wait for the Mac to wake up.
+- Fixed: an app with a running widget wasn't updated.
+
+## 1.0.0 — 2026-11-03
+
+- First release of Brasseur.

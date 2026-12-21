@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum SidebarItem: String, Hashable, CaseIterable {
-    case updates, installed, services, handover, search, log, settings
+    case updates, installed, services, handover, search, log, whatsNew, settings
 
     var title: String {
         switch self {
@@ -11,6 +11,7 @@ enum SidebarItem: String, Hashable, CaseIterable {
         case .handover: return tr("À confier")
         case .search: return tr("Rechercher")
         case .log: return tr("Journal")
+        case .whatsNew: return tr("Nouveautés")
         case .settings: return tr("Réglages")
         }
     }
@@ -23,6 +24,7 @@ enum SidebarItem: String, Hashable, CaseIterable {
         case .handover: return "tray.and.arrow.down"
         case .search: return "magnifyingglass"
         case .log: return "text.alignleft"
+        case .whatsNew: return "sparkles"
         case .settings: return "gearshape"
         }
     }
@@ -33,7 +35,7 @@ enum SidebarItem: String, Hashable, CaseIterable {
         switch self {
         case .updates: return KeyboardShortcut("1")
         case .installed: return KeyboardShortcut("2")
-        case .services, .handover, .settings: return nil
+        case .services, .handover, .whatsNew, .settings: return nil
         case .search: return KeyboardShortcut("3")
         case .log: return KeyboardShortcut("4")
         }
@@ -43,19 +45,21 @@ enum SidebarItem: String, Hashable, CaseIterable {
     var isSearchable: Bool { self == .installed || self == .search }
     var hasInspector: Bool { self == .updates || self == .services || isSearchable }
 
-    /// Sections affichées, sans les réglages, placés à part sous les autres.
+    /// Sections affichées en haut de la barre latérale ; les nouveautés et les réglages sont posés en bas (`bottom`).
     /// « Services » n'apparaît que si une formule installée en fournit un, « À confier » que s'il y a des apps
     /// à proposer ; elles restent tant qu'on les regarde.
     @MainActor static var visible: [SidebarItem] {
         allCases.filter {
             switch $0 {
-            case .settings: return false
+            case .whatsNew, .settings: return false
             case .services: return WindowState.shared.section == .services || WindowState.shared.hasServices
             case .handover: return WindowState.shared.section == .handover || WindowState.shared.hasHandover
             default: return true
             }
         }
     }
+
+    static let bottom: [SidebarItem] = [.whatsNew, .settings]
 }
 
 /// État de la fenêtre principale partagé avec les menus : section affichée, inspecteur, demande de focus (⌘F).
@@ -91,8 +95,8 @@ final class WindowState: ObservableObject {
 
     private init() {
         let last = SidebarItem(rawValue: defaults.string(forKey: "section") ?? "") ?? .updates
-        // Rien à confier, peut-être, cette fois-ci ; et on ne relance pas l'app pour revoir ses réglages.
-        section = last == .handover || last == .settings ? .updates : last
+        // Rien à confier, peut-être, cette fois-ci ; et on ne relance pas l'app pour revoir ses réglages ou les nouveautés.
+        section = [.handover, .whatsNew, .settings].contains(last) ? .updates : last
         showInspector = defaults.object(forKey: "showInspector") as? Bool ?? true
     }
 
@@ -138,6 +142,8 @@ struct MainView: View {
     @ObservedObject private var services = ServicesModel.shared
     /// Un fichier est glissé au-dessus de la fenêtre.
     @State private var dropTargeted = false
+    /// Hauteur des lignes du bas de la barre latérale, mesurée : elle suit la taille des icônes choisie dans macOS.
+    @State private var bottomHeight: CGFloat = 64
     private var section: Binding<SidebarItem?> {
         Binding(get: { ui.section }, set: { ui.section = $0 ?? .updates })
     }
@@ -146,7 +152,21 @@ struct MainView: View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
             List(selection: section) {
                 ForEach(SidebarItem.visible, id: \.self, content: row)
-                Section { row(.settings) }
+            }
+            // Nouveautés et Réglages, collés en bas : une seconde liste, pour garder l'apparence et la sélection
+            // des lignes de macOS, avec la même section choisie que la première.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                List(selection: section) {
+                    ForEach(SidebarItem.bottom, id: \.self, content: row)
+                }
+                .scrollDisabled(true)
+                .scrollContentBackground(.hidden)
+                .onScrollGeometryChange(for: CGFloat.self) {
+                    $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom
+                } action: { _, height in
+                    if height > 0 { bottomHeight = height }
+                }
+                .frame(height: bottomHeight)
             }
             // Dans cet ordre : posé après la largeur, le retrait du bouton la faisait oublier,
             // et la barre latérale s'ouvrait à 140 points (« Mises à jo… » coupé).
@@ -173,6 +193,7 @@ struct MainView: View {
                     case .handover: HandoverView()
                     case .search: SearchView()
                     case .log: LogView()
+                    case .whatsNew: WhatsNewView()
                     case .settings: SettingsView()
                     }
                 }
@@ -227,7 +248,7 @@ struct MainView: View {
         case .installed: return model.packages.filter { !$0.isDependency }.count
         case .services: return services.runningCount
         case .handover: return model.handoverApps.count
-        case .search, .log, .settings: return 0
+        case .search, .log, .whatsNew, .settings: return 0
         }
     }
 }

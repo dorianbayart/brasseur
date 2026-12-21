@@ -8,7 +8,7 @@ name: Site
 on:
   push:
     branches: [main]
-    paths: ["site/**", "docs/images/**", ".github/workflows/site.yml"]
+    paths: ["site/**", "docs/images/**", "CHANGELOG.md", "CHANGELOG.fr.md", ".github/workflows/site.yml"]
   workflow_dispatch:
 
 permissions:

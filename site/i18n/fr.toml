@@ -294,6 +294,14 @@ description = "Des guides pour garder Homebrew et vos apps à jour sur Mac : mis
 h1 = "Guides Homebrew"
 lead = "Des réponses courtes pour garder Homebrew et vos apps à jour sur votre Mac, avec les commandes exactes."
 
+[changelog_page]
+short = "Nouveautés"
+title = "Nouveautés de Brasseur, version par version"
+description = "Ce qui a changé dans chaque version de Brasseur, le gestionnaire automatique de Homebrew pour Mac."
+h1 = "Nouveautés"
+lead = "Ce qui a changé dans chaque version de Brasseur."
+version = "Version"
+
 [compare_page]
 short = "Comparatif"
 title = "Brasseur, TopOff, AutoBrew, homebrew-autoupdate et BrewUI comparés"

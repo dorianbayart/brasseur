@@ -304,6 +304,13 @@ tbody th, thead td:first-child { position: sticky; left: 0; z-index: 1; backgrou
 .guide-list { list-style: none; padding: 0; margin: 0; max-width: none; }
 .guide-list li { border-top: 1px solid var(--line); padding: 24px 0 4px; margin: 0; }
 .guide-list h2 { margin: 0 0 8px; font-size: 1.3rem; }
+
+/* Nouveautés : une version par bloc, séparée comme la liste des guides. */
+.changelog section { border-top: 1px solid var(--line); padding-top: 24px; margin-top: 24px; }
+.changelog section:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+.changelog h2 { margin: 0; font-size: 1.3rem; }
+.changelog-date { margin: 4px 0 12px; color: var(--muted); font-size: 0.95rem; }
+.changelog ul { margin: 0; }
 .guide-list h2 a { color: var(--text); text-decoration: none; }
 .guide-list h2 a:hover { color: var(--accent-text); text-decoration: underline; }
 .guide-list p { color: var(--muted); }

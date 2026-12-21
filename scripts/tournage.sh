@@ -42,6 +42,7 @@ construire() {
     cp "$(swift build -c release --build-path "$WORK/swift" --show-bin-path)/Brasseur" "$BIN"
     cp Resources/Info.plist "$APP/Contents/Info.plist"
     cp build/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+    cp CHANGELOG.md CHANGELOG.fr.md "$APP/Contents/Resources/"
     for lang in en fr; do mkdir -p "$APP/Contents/Resources/$lang.lproj" && : > "$APP/Contents/Resources/$lang.lproj/InfoPlist.strings"; done
     /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $ID" "$APP/Contents/Info.plist"
     codesign --force --sign - "$APP" 2>/dev/null
