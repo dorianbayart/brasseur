@@ -176,7 +176,19 @@ final class LogStore: ObservableObject {
 
     private init() {}
 
+    /// Abonnés aux nouvelles lignes : les commandes `brasseur` en cours, qui les renvoient au Terminal.
+    private var listeners: [UUID: (LogLine) -> Void] = [:]
+
+    func listen(_ handler: @escaping (LogLine) -> Void) -> UUID {
+        let id = UUID()
+        listeners[id] = handler
+        return id
+    }
+
+    func stopListening(_ id: UUID) { listeners[id] = nil }
+
     func append(_ line: LogLine) {
+        for handler in listeners.values { handler(line) }
         objectWillChange.send()
         // Jamais plus de `limit` lignes : arrivé à la limite, les `trimBatch` plus anciennes partent d'un coup.
         if lines.count >= Self.limit { lines.removeFirst(Self.trimBatch) }

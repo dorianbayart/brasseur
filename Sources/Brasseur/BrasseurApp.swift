@@ -1,7 +1,6 @@
 import AppKit
 import SwiftUI
 
-@main
 struct BrasseurApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @ObservedObject private var model = AppModel.shared
@@ -17,7 +16,8 @@ struct BrasseurApp: App {
                 .windowMinimumSize(width: 920, height: minimumHeight)
         }
         .defaultSize(width: 1280, height: 820)
-        .defaultLaunchBehavior(UserDefaults.standard.object(forKey: "openWindowAtLaunch") as? Bool == false ? .suppressed : .presented)
+        .defaultLaunchBehavior(UserDefaults.standard.object(forKey: "openWindowAtLaunch") as? Bool == false || AppDelegate.launchedByCommand
+                               ? .suppressed : .presented)
         .commands {
             // À propos : le même panneau que depuis le menu de la barre des menus (sous-titre traduit).
             CommandGroup(replacing: .appInfo) {
@@ -81,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             statusItem = StatusItemController()
             dockTile = DockTileController()
         }
+        ControlServer.shared.start()
         // `kill` / `pkill` : quitter proprement, pour arrêter aussi les lectures brew en cours.
         signal(SIGTERM, SIG_IGN)
         let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
@@ -89,7 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sigterm = source
         MainActor.assumeIsolated {
             // macOS restaure l'état précédent (parfois sans fenêtre) : on respecte le réglage.
-            if AppModel.shared.openWindowAtLaunch {
+            if AppModel.shared.openWindowAtLaunch && !Self.launchedByCommand {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { Self.showMainWindow() }
             }
         }
@@ -117,6 +118,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menu.performActionForItem(at: index)
         }
     }
+
+    /// Lancé par la commande `brasseur` : sans ouvrir la fenêtre, quel que soit le réglage.
+    static let launchedByCommand = CommandLine.arguments.contains(ControlClient.launchArgument)
 
     /// Version affichée à l'utilisateur (posée par la CI depuis le tag de la release).
     static var version: String {
@@ -166,6 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        ControlServer.shared.stop()
         MainActor.assumeIsolated { AppModel.shared.runner?.terminateReads() }
     }
 

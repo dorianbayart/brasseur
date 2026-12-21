@@ -49,6 +49,12 @@ administrator password, and apps that could be handed over to Homebrew.
 | `Sources/Brasseur/BeerMug.swift` | The animated beer mug and the wave behind the card |
 | `Sources/Brasseur/UpgradeProgress.swift` | Follows an upgrade from brew's output |
 | `Sources/Brasseur/AdminPassword.swift` | The administrator password prompt (`sudo -A`) |
+| `Sources/Brasseur/Entry.swift` | Entry point: the app, or the `brasseur` command when a command comes first |
+| `Sources/Brasseur/CLI.swift` | The `brasseur` command: arguments, output, help |
+| `Sources/Brasseur/MCPServer.swift` | `brasseur mcp`: the MCP server and its tools |
+| `Sources/Brasseur/ControlClient.swift` | Sends a command to the running app, opening it if needed |
+| `Sources/Brasseur/ControlServer.swift` | In the app: receives those commands and runs them through the same queue |
+| `Sources/Brasseur/ControlSocket.swift` | The Unix socket between the two, readable by the user only |
 | `Sources/Brasseur/Localization.swift` | Every interface text, in French and English |
 | `Sources/Brasseur/SelfTest.swift` | `--selftest` |
 | `Sources/Brasseur/ReleaseDelayTest.swift` | `--selftest --delay-test` |

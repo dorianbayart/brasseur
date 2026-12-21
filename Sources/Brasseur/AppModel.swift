@@ -764,7 +764,9 @@ final class AppModel: ObservableObject {
     }
 
     /// Demande le mot de passe tout de suite si des apps « admin » sont concernées, puis met en file.
-    private func requestUpgrade(_ selection: UpgradeSelection, approvedInUse: Set<String>, label: String?) async {
+    /// Faux si rien n'a été mis en file (annulé, ou rien à mettre à jour).
+    @discardableResult
+    func requestUpgrade(_ selection: UpgradeSelection, approvedInUse: Set<String>, label: String?) async -> Bool {
         var excluded = Set<String>()
         var adminPassword: String?
         if case .automatic = selection {} else {
@@ -775,7 +777,7 @@ final class AppModel: ObservableObject {
                                                      allowSkip: admins.count < list.count) {
                 case .password(let secret): adminPassword = secret
                 case .skip: excluded = Set(admins.map(\.id))
-                case .cancel: return
+                case .cancel: return false
                 }
             }
         }
@@ -792,12 +794,13 @@ final class AppModel: ObservableObject {
         case .automatic: title = label ?? tr("Mise à jour automatique des paquets non utilisés")
         }
         let expected = Set(resolve(selection).map(\.id)).subtracting(excluded)
-        guard !expected.isEmpty else { return }
+        guard !expected.isEmpty else { return false }
         queuedIDs.formUnion(expected)
         enqueue(title) {
             await self.performUpgrade(selection, expected: expected, excluded: excluded,
                                       approvedInUse: approvedInUse, adminPassword: adminPassword)
         }
+        return true
     }
 
     private func resolve(_ selection: UpgradeSelection) -> [BrewPackage] {
@@ -1107,6 +1110,13 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Apps à confier, après une nouvelle recherche (commande `brasseur handover`).
+    func handoverAppsNow() async -> [HandoverApp] {
+        refreshHandover()
+        await handoverScan?.value
+        return handoverApps
+    }
+
     func ignoreHandover(_ app: HandoverApp) { handoverIgnored[app.bundleID] = app.title }
     func clearHandoverIgnored(_ bundleID: String) { handoverIgnored[bundleID] = nil }
 
@@ -1118,7 +1128,9 @@ final class AppModel: ObservableObject {
         Task { @MainActor in await self.requestHandover(requests, approvedToClose: approvedToClose) }
     }
 
-    private func requestHandover(_ requests: [HandoverRequest], approvedToClose: Set<String>) async {
+    /// Faux si rien n'a été mis en file (annulé, ou apps déjà en cours).
+    @discardableResult
+    func requestHandover(_ requests: [HandoverRequest], approvedToClose: Set<String>) async -> Bool {
         var requests = requests.filter { !isActiveOrQueued($0.app.id) }
         var password: String?
         let admins = requests.filter(\.app.needsPassword)
@@ -1127,15 +1139,16 @@ final class AppModel: ObservableObject {
                                                  allowSkip: admins.count < requests.count) {
             case .password(let secret): password = secret
             case .skip: requests.removeAll { $0.app.needsPassword }
-            case .cancel: return
+            case .cancel: return false
             }
         }
-        guard !requests.isEmpty else { return }
+        guard !requests.isEmpty else { return false }
         queuedIDs.formUnion(requests.map(\.app.id))
         enqueue(requests.count == 1 ? Self.handoverLabel(requests[0].app)
                                     : tr("Passage de %d apps à Homebrew", requests.count)) { [requests] in
             await self.performHandover(requests, approvedToClose: approvedToClose, password: password)
         }
+        return true
     }
 
     private func performHandover(_ requests: [HandoverRequest], approvedToClose: Set<String>, password: String?) async {
@@ -1261,16 +1274,21 @@ final class AppModel: ObservableObject {
     // MARK: Installer / désinstaller / entretien
 
     func install(_ kind: PackageKind, _ name: String, needsAdmin: Bool = false) {
-        Task { @MainActor in
-            var policy = BrewRunner.PasswordPolicy.prompt(operation: tr("Installation de %@", name))
-            if needsAdmin {
-                switch await AdminPasswordPrompt.ask(operations: [tr("Installation de %@", name)], allowSkip: false) {
-                case .password(let secret): policy = .provided(secret)
-                case .skip, .cancel: return
-                }
+        Task { @MainActor in await self.requestInstall(kind, name, needsAdmin: needsAdmin) }
+    }
+
+    /// Demande le mot de passe s'il le faut, puis met en file. Faux si la personne a annulé.
+    @discardableResult
+    func requestInstall(_ kind: PackageKind, _ name: String, needsAdmin: Bool) async -> Bool {
+        var policy = BrewRunner.PasswordPolicy.prompt(operation: tr("Installation de %@", name))
+        if needsAdmin {
+            switch await AdminPasswordPrompt.ask(operations: [tr("Installation de %@", name)], allowSkip: false) {
+            case .password(let secret): policy = .provided(secret)
+            case .skip, .cancel: return false
             }
-            self.enqueueInstall(kind, name, policy: policy)
         }
+        enqueueInstall(kind, name, policy: policy)
+        return true
     }
 
     private func enqueueInstall(_ kind: PackageKind, _ name: String, policy: BrewRunner.PasswordPolicy) {
@@ -1289,21 +1307,26 @@ final class AppModel: ObservableObject {
 
     /// Écrit la liste des apps et des formules installées, au format de Homebrew (Brewfile).
     func exportAppList(to url: URL) {
-        guard let runner else { return }
-        Task { @MainActor in
-            // --no-restart : la liste dit quoi installer, pas quels services démarrer.
-            let r = await runner.run(["bundle", "dump", "--file=-", "--tap", "--formula", "--cask", "--no-restart"], timeout: 120)
-            guard r.ok, !r.stdout.isEmpty else {
-                fail(tr("La liste d'apps n'a pas pu être exportée : %@", r.failureSummary))
-                return
-            }
-            do {
-                // ~/.Brewfile est souvent un lien vers un autre dossier : le fichier visé est mis à jour, le lien reste.
-                try r.stdout.write(to: url.resolvingSymlinksInPath(), options: .atomic)
-                appendLog(.success, tr("Liste d'apps exportée : %@", url.path))
-            } catch {
-                fail(tr("La liste d'apps n'a pas pu être exportée : %@", error.localizedDescription))
-            }
+        Task { @MainActor in await exportAppListNow(to: url) }
+    }
+
+    @discardableResult
+    func exportAppListNow(to url: URL) async -> Bool {
+        guard let runner else { return false }
+        // --no-restart : la liste dit quoi installer, pas quels services démarrer.
+        let r = await runner.run(["bundle", "dump", "--file=-", "--tap", "--formula", "--cask", "--no-restart"], timeout: 120)
+        guard r.ok, !r.stdout.isEmpty else {
+            fail(tr("La liste d'apps n'a pas pu être exportée : %@", r.failureSummary))
+            return false
+        }
+        do {
+            // ~/.Brewfile est souvent un lien vers un autre dossier : le fichier visé est mis à jour, le lien reste.
+            try r.stdout.write(to: url.resolvingSymlinksInPath(), options: .atomic)
+            appendLog(.success, tr("Liste d'apps exportée : %@", url.path))
+            return true
+        } catch {
+            fail(tr("La liste d'apps n'a pas pu être exportée : %@", error.localizedDescription))
+            return false
         }
     }
 
@@ -1321,7 +1344,8 @@ final class AppModel: ObservableObject {
         Task { @MainActor in await self.requestInstall(items) }
     }
 
-    private func requestInstall(_ items: [AppListItem]) async {
+    @discardableResult
+    func requestInstall(_ items: [AppListItem]) async -> Bool {
         var items = items.filter { !isActiveOrQueued($0.id) }
         var password: String?
         let admins = items.filter(\.needsAdmin)
@@ -1330,15 +1354,16 @@ final class AppModel: ObservableObject {
                                                  allowSkip: admins.count < items.count) {
             case .password(let secret): password = secret
             case .skip: items.removeAll(where: \.needsAdmin)
-            case .cancel: return
+            case .cancel: return false
             }
         }
-        guard !items.isEmpty else { return }
+        guard !items.isEmpty else { return false }
         queuedIDs.formUnion(items.map(\.id))
         enqueue(items.count == 1 ? Self.installLabel(items[0].title)
                                  : tr("Installation de %d paquets", items.count)) { [items] in
             await self.performInstall(items, password: password)
         }
+        return true
     }
 
     private func performInstall(_ items: [AppListItem], password: String?) async {
@@ -1385,16 +1410,21 @@ final class AppModel: ObservableObject {
     }
 
     func uninstall(_ p: BrewPackage, zap: Bool = false) {
-        Task { @MainActor in
-            var policy = BrewRunner.PasswordPolicy.prompt(operation: tr("Désinstallation de %@", p.title))
-            if p.needsAdmin {
-                switch await AdminPasswordPrompt.ask(operations: [tr("Désinstallation de %@", p.title)], allowSkip: false) {
-                case .password(let secret): policy = .provided(secret)
-                case .skip, .cancel: return
-                }
+        Task { @MainActor in await self.requestUninstall(p, zap: zap) }
+    }
+
+    /// Demande le mot de passe s'il le faut, puis met en file. Faux si la personne a annulé.
+    @discardableResult
+    func requestUninstall(_ p: BrewPackage, zap: Bool) async -> Bool {
+        var policy = BrewRunner.PasswordPolicy.prompt(operation: tr("Désinstallation de %@", p.title))
+        if p.needsAdmin {
+            switch await AdminPasswordPrompt.ask(operations: [tr("Désinstallation de %@", p.title)], allowSkip: false) {
+            case .password(let secret): policy = .provided(secret)
+            case .skip, .cancel: return false
             }
-            self.enqueueUninstall(p, zap: zap, policy: policy)
         }
+        enqueueUninstall(p, zap: zap, policy: policy)
+        return true
     }
 
     private func enqueueUninstall(_ p: BrewPackage, zap: Bool, policy: BrewRunner.PasswordPolicy) {
@@ -1561,6 +1591,11 @@ final class AppModel: ObservableObject {
                 }
             }
         }
+    }
+
+    /// Attend la fin de la dernière opération mise en file, et donc de toutes celles d'avant.
+    func waitForQueue() async {
+        await queueTail?.value
     }
 
     /// Arrête l'opération en cours et vide la file.

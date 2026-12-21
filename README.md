@@ -177,6 +177,22 @@ and relaunches.
 **Seeing what happened.** The **Log** section of the window shows the output of every
 brew command, live. When something fails, a banner leads to it.
 
+**From the Terminal, or with Claude.** The `brasseur` command does what the app does:
+`brasseur status` tells what is waiting, `brasseur upgrade --all` updates what isn't in use,
+and `install`, `uninstall`, `services`, `handover` and the others do the rest
+(`brasseur help` lists them all). It doesn't run brew itself: it hands the work to Brasseur,
+and opens it if needed. So the same rules apply: release delay, ignored apps, apps in use
+left out, one operation at a time, and everything shows in the log. When the administrator
+password is needed, Brasseur asks for it in its window, as from the app. `brasseur mcp`
+starts an MCP server, so Claude or another assistant can manage your apps the same way.
+
+```sh
+claude mcp add brasseur -- brasseur mcp
+```
+
+Installed with Homebrew, Brasseur adds the `brasseur` command. Installed by hand, the command
+is inside the app: `Brasseur.app/Contents/MacOS/Brasseur`.
+
 ## Install
 
 You need macOS 15 or later on an Apple silicon Mac, and [Homebrew](https://brew.sh).

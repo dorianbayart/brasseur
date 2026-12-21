@@ -260,34 +260,49 @@ final class ServicesModel: ObservableObject {
 
     /// Lance l'action. Un service système demande d'abord le mot de passe administrateur.
     func perform(_ action: ServiceAction, on service: BrewService) {
-        guard !isLocked(service), let runner = AppModel.shared.runner else { return }
+        Task { await run(action, on: service) }
+    }
+
+    /// Lance l'action et attend qu'elle soit finie. Faux si elle n'a pas été faite ou a échoué.
+    @discardableResult
+    func run(_ action: ServiceAction, on service: BrewService) async -> Bool {
+        guard !isLocked(service), let runner = AppModel.shared.runner else { return false }
+        var password = BrewRunner.PasswordPolicy.denied
+        if service.system {
+            switch await AdminPasswordPrompt.ask(operations: [action.title(service)], allowSkip: false) {
+            case .password(let secret): password = .provided(secret)
+            case .skip, .cancel: return false
+            }
+        }
+        guard busy[service.name] == nil else { return false }
+        busy[service.name] = action
+        let model = AppModel.shared
+        model.appendLog(.section, action.title(service))
+        var failure: CommandResult?
+        for args in action.steps(for: service) {
+            let r = await runner.run(["services"] + args, timeout: 120, password: password,
+                                     asRoot: service.system, onLine: Self.logSink)
+            if !r.ok { failure = r; break }
+        }
+        busy[service.name] = nil
+        if let failure {
+            model.fail(tr("%@ : échec. %@", action.title(service), failure.failureSummary))
+        }
+        refresh(force: true)
+        // Un service qui démarre ouvre ses ports un peu après : on les relit.
         Task {
-            var password = BrewRunner.PasswordPolicy.denied
-            if service.system {
-                switch await AdminPasswordPrompt.ask(operations: [action.title(service)], allowSkip: false) {
-                case .password(let secret): password = .provided(secret)
-                case .skip, .cancel: return
-                }
-            }
-            guard busy[service.name] == nil else { return }
-            busy[service.name] = action
-            let model = AppModel.shared
-            model.appendLog(.section, action.title(service))
-            var failure: CommandResult?
-            for args in action.steps(for: service) {
-                let r = await runner.run(["services"] + args, timeout: 120, password: password,
-                                         asRoot: service.system, onLine: Self.logSink)
-                if !r.ok { failure = r; break }
-            }
-            busy[service.name] = nil
-            if let failure {
-                model.fail(tr("%@ : échec. %@", action.title(service), failure.failureSummary))
-            }
-            refresh(force: true)
-            // Un service qui démarre ouvre ses ports un peu après : on les relit.
             try? await Task.sleep(for: .seconds(2))
             refresh(force: true)
         }
+        return failure == nil
+    }
+
+    /// Relit l'état des services et attend la réponse (commande `brasseur services`).
+    func reloadNow() async {
+        while refreshing { try? await Task.sleep(for: .milliseconds(100)) }
+        refreshing = true
+        await read(priority: .utility)
+        refreshing = false
     }
 
     private static let logSink: @Sendable (String, Bool) -> Void = { line, isError in

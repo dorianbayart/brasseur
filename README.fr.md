@@ -194,6 +194,24 @@ ouverte, il se ferme, lance `brew upgrade`, puis se relance.
 **Voir ce qui s'est passé.** La section **Journal** de la fenêtre affiche la sortie de
 chaque commande brew, en direct. En cas d'échec, un bandeau y mène.
 
+**Depuis le Terminal, ou avec Claude.** La commande `brasseur` fait ce que fait l'app :
+`brasseur status` dit ce qui attend, `brasseur upgrade --all` met à jour ce qui n'est pas
+utilisé, et `install`, `uninstall`, `services`, `handover` et les autres font le reste
+(`brasseur help` les liste toutes). Elle ne lance pas brew elle-même : elle confie le
+travail à Brasseur, qu'elle ouvre s'il ne l'est pas. Les règles restent donc les mêmes :
+délai avant mise à jour, apps ignorées, apps utilisées laissées de côté, une seule
+opération à la fois, et tout s'affiche dans le journal. Quand il faut le mot de passe
+administrateur, Brasseur le demande dans sa fenêtre, comme depuis l'app. `brasseur mcp`
+lance un serveur MCP : Claude, ou un autre assistant, peut alors gérer vos apps de la même
+façon.
+
+```sh
+claude mcp add brasseur -- brasseur mcp
+```
+
+Installé avec Homebrew, Brasseur ajoute la commande `brasseur`. Installé à la main, elle se
+trouve dans l'app : `Brasseur.app/Contents/MacOS/Brasseur`.
+
 ## Installer
 
 Il faut macOS 15 ou plus, sur un Mac Apple silicon, et [Homebrew](https://brew.sh). Les
