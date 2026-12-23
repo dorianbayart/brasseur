@@ -58,6 +58,10 @@ qui n'est pas utilisé. Les deux se règlent ou se désactivent au même endroit
 - **Il peut attendre avant de mettre à jour une app :** 24 heures ou 3 jours après la
   sortie d'une version, pour réduire le risque d'en installer une infectée. Désactivé par
   défaut.
+- **Des téléchargements optimisés et préparés :** Brasseur peut télécharger les mises à
+  jour avant de les installer, 15 minutes avant la fin du délai s'il y en a un. Dans une
+  série de mises à jour, l'app suivante se télécharge pendant que la précédente
+  s'installe. Désactivé par défaut.
 - **Il installe les mêmes apps sur un autre Mac :** exportez la liste de vos apps, importez-la
   sur l'autre Mac, et choisissez ce que Brasseur y installe.
 - **Une vraie interface pour Homebrew :** mises à jour, paquets installés, recherche,
@@ -122,6 +126,21 @@ sécurité urgentes arrivent plus tard, elles aussi. Pour ne pas attendre, cliqu
 - Ce délai n'est pas une garantie : une version infectée peut passer inaperçue plus
   longtemps, et une app qui se met à jour elle-même (Chrome, Slack…) peut le faire sans
   attendre Brasseur.
+
+**Préparer les téléchargements.** Avec l'option **Télécharger en avance avant
+l'installation, quand c'est possible**, Brasseur télécharge les mises à jour avec
+`brew fetch`, sans les installer :
+
+- sans délai, dès qu'une mise à jour est trouvée ; avec un délai, dans les 15 dernières
+  minutes de l'attente, pour qu'une version infectée ait eu le temps d'être repérée ;
+- pendant une mise à jour automatique, l'app suivante se télécharge pendant que la
+  précédente s'installe ;
+- une app ouverte, ou qui demande le mot de passe administrateur, a déjà son fichier :
+  quand vous la fermez ou donnez le mot de passe, l'installation commence sans attendre le
+  téléchargement ;
+- un seul téléchargement à la fois, en priorité basse, et jamais pendant une autre
+  commande brew qu'une mise à jour. Un téléchargement interrompu reprend là où il
+  s'était arrêté.
 
 **Protéger les programmes qui tournent.** Les formules utilisées, et leurs dépendances,
 gardent leur ancienne version sur le disque : elles sont passées à

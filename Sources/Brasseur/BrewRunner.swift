@@ -75,6 +75,30 @@ final class BrewRunner: @unchecked Sendable {
         case provided(String)
     }
 
+    /// Arrête une seule commande (le téléchargement en avance), sans toucher aux autres.
+    final class RunHandle: @unchecked Sendable {
+        private let lock = NSLock()
+        private var process: Process?
+        private var stopped = false
+
+        var isStopped: Bool { lock.lock(); defer { lock.unlock() }; return stopped }
+
+        func stop() {
+            lock.lock()
+            stopped = true
+            let p = process
+            lock.unlock()
+            if let p, p.isRunning { p.terminate() }
+        }
+
+        /// Faux si `stop()` est arrivé avant le lancement : la commande doit s'arrêter tout de suite.
+        fileprivate func attach(_ p: Process) -> Bool {
+            lock.lock(); defer { lock.unlock() }
+            process = p
+            return !stopped
+        }
+    }
+
     /// Priorité du processus brew et de tout ce qu'il lance (curl, hdiutil, sudo…).
     enum Priority: String, Sendable {
         /// Opération demandée par l'utilisateur : priorité réduite, sans ralentir.
@@ -104,6 +128,7 @@ final class BrewRunner: @unchecked Sendable {
     /// - Parameters:
     ///   - cancellable: l'opération peut être interrompue par `cancelAll()`.
     ///   - asRoot: lance `sudo -A brew …` (`brew services` d'un service système) ; le mot de passe vient de `password`.
+    ///   - handle: permet d'arrêter cette commande seule.
     ///   - onLine: reçoit chaque ligne de sortie (stdout et stderr), sur un thread quelconque.
     func run(_ args: [String],
              extraEnv: [String: String] = [:],
@@ -112,6 +137,7 @@ final class BrewRunner: @unchecked Sendable {
              password: PasswordPolicy = .denied,
              priority: Priority = .utility,
              asRoot: Bool = false,
+             handle: RunHandle? = nil,
              onLine: (@Sendable (String, Bool) -> Void)? = nil) async -> CommandResult {
         #if TOURNAGE
         if let simulated = await Tournage.simule(args, onLine: onLine) { return simulated }
@@ -179,6 +205,7 @@ final class BrewRunner: @unchecked Sendable {
                 return
             }
             if isCancellable { register(process) } else { registerReader(process) }
+            if let handle, !handle.attach(process) { process.terminate() }
             watchSpotlight(of: process)
             if let timeout {
                 DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {

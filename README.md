@@ -53,6 +53,9 @@ or turned off there.
   only when you click, then keeps it for 15 minutes: a series of upgrades asks only once.
 - **Can wait before upgrading an app:** 24 hours or 3 days after a version comes out, to
   lower the risk of installing a compromised one. Off by default.
+- **Optimized, prepared-ahead downloads:** Brasseur can download updates before installing
+  them, 15 minutes before the delay ends if there is one. In a series of upgrades, the next
+  app downloads while the previous one installs. Off by default.
 - **Installs the same apps on another Mac:** export the list of your apps, import it on the
   other Mac, and choose what Brasseur installs there.
 - **A full Homebrew GUI:** updates, installed packages, search, install, uninstall,
@@ -111,6 +114,18 @@ the wait for an app, click **Upgrade Now**.
   builds the ones in its official repository.
 - The delay is no guarantee: a compromised version can go unnoticed for longer, and
   an app that updates itself (Chrome, Slack…) may do so without waiting for Brasseur.
+
+**Preparing downloads.** With **Download ahead of installation when possible** turned on,
+Brasseur downloads updates with `brew fetch`, without installing them:
+
+- with no delay, as soon as an update is found; with a delay, in the last 15 minutes of
+  the wait, so that a compromised version has had time to be spotted;
+- during an automatic upgrade, the next app downloads while the previous one installs;
+- an app that is open, or that needs the administrator password, already has its file:
+  when you quit it or enter the password, installation starts without waiting for the
+  download;
+- one download at a time, at low priority, and never alongside a brew command other than
+  an upgrade. An interrupted download resumes where it stopped.
 
 **Keeping running programs safe.** Formulae in use, and their dependencies, keep their
 old version on disk: they are passed to `HOMEBREW_NO_CLEANUP_FORMULAE`, so neither the

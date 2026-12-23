@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md)
 
+## 1.7.0 — 2026-12-23
+
+- Optimisation et préparation des téléchargements : Brasseur peut télécharger les mises à jour avant de les installer.
+
 ## 1.6.1 — 2026-12-21
 
 - Une nouvelle section Nouveautés présente ce qui change à chaque version.

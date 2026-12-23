@@ -60,6 +60,15 @@ final class AppModel: ObservableObject {
             }
         }
     }
+    /// Télécharger les mises à jour avant de les installer : 15 minutes avant la fin de l'attente d'une app,
+    /// ou dès qu'elles sont trouvées s'il n'y a pas de délai.
+    @Published var downloadAhead: Bool {
+        didSet {
+            guard downloadAhead != oldValue else { return }
+            defaults.set(downloadAhead, forKey: Keys.downloadAhead)
+            if downloadAhead { maybeDownloadAhead() } else { Task { await self.stopDownloadAhead() } }
+        }
+    }
     @Published var quitAndRelaunch: Bool { didSet { defaults.set(quitAndRelaunch, forKey: Keys.quitRelaunch) } }
     @Published var notifyNewUpdates: Bool {
         didSet {
@@ -102,6 +111,7 @@ final class AppModel: ObservableObject {
         static let amberMug = "amberMenuBarMug", handoverIgnored = "handoverIgnored"
         static let badgeColor = "updateBadgeColor"
         static let releaseDelay = "releaseDelayHours", releaseRecords = "releaseRecords"
+        static let downloadAhead = "downloadAhead"
     }
 
     private let defaults = UserDefaults.standard
@@ -134,6 +144,21 @@ final class AppModel: ObservableObject {
     /// Fin d'attente déjà notée au journal, par app.
     private var loggedWaits: [String: Date] = [:]
     private var started = false
+    /// Téléchargement en avance en cours, hors de la file : le paquet, et de quoi l'arrêter seul.
+    private var aheadTask: Task<Void, Never>?
+    private var aheadID: String?
+    private var aheadHandle: BrewRunner.RunHandle?
+    /// Version déjà téléchargée en avance, par paquet.
+    private var downloadedAhead: [String: String] = [:]
+    /// Échec d'un téléchargement en avance : pas de nouvel essai avant cette date.
+    private var aheadRetryAt: [String: Date] = [:]
+    /// Après « Arrêter », plus de téléchargement en avance avant cette date.
+    private var aheadPausedUntil: Date?
+    /// L'opération en cours dans la file laisse un téléchargement en avance tourner à côté : seule une mise à jour le permet.
+    private var queueAllowsAhead = false
+    /// Paquets que brew installe en ce moment, et ceux qui suivent dans la mise à jour en cours, dans l'ordre.
+    private var installingIDs = Set<String>()
+    private var upcomingIDs: [String] = []
     private var pathMonitor: NWPathMonitor?
     private var timers: [Timer] = []
     private var observers: [NSObjectProtocol] = []
@@ -144,13 +169,14 @@ final class AppModel: ObservableObject {
         defaults.register(defaults: [
             Keys.interval: CheckInterval.fourHours.rawValue, Keys.autoCheck: true, Keys.restartServices: true,
             Keys.quitRelaunch: true, Keys.notify: false, Keys.autoUpgrade: true, Keys.dock: true, Keys.openAtLaunch: true,
-            Keys.amberMug: true, Keys.badgeColor: BadgeColor.amber.rawValue,
+            Keys.amberMug: true, Keys.badgeColor: BadgeColor.amber.rawValue, Keys.downloadAhead: false,
         ])
         learnedAdmin = Set(defaults.stringArray(forKey: Keys.learnedAdmin) ?? [])
         checkInterval = CheckInterval(savedHours: defaults.double(forKey: Keys.interval))
         autoCheck = defaults.bool(forKey: Keys.autoCheck)
         restartServices = defaults.bool(forKey: Keys.restartServices)
         autoUpgrade = defaults.bool(forKey: Keys.autoUpgrade)
+        downloadAhead = defaults.bool(forKey: Keys.downloadAhead)
         quitAndRelaunch = defaults.bool(forKey: Keys.quitRelaunch)
         notifyNewUpdates = defaults.bool(forKey: Keys.notify)
         showInDock = defaults.bool(forKey: Keys.dock)
@@ -276,6 +302,7 @@ final class AppModel: ObservableObject {
                 self?.scheduleTick()
                 self?.maybeAutoCleanup()
                 await self?.releaseTick()
+                self?.maybeDownloadAhead()
             }
         }
         tick.tolerance = 20
@@ -376,6 +403,72 @@ final class AppModel: ObservableObject {
         if let selfUpdate { startSelfUpdate(selfUpdate, automatic: true) } else { upgrade(.automatic) }
     }
 
+    // MARK: Téléchargement en avance
+
+    /// Télécharge la prochaine mise à jour sans l'installer (`brew fetch`), une à la fois, en tâche de fond.
+    /// Jamais pendant une autre opération brew qu'une mise à jour : `brew update` change les casks que fetch lit,
+    /// et `brew cleanup` efface des fichiers du cache.
+    func maybeDownloadAhead() {
+        #if TOURNAGE
+        if true { return }
+        #endif
+        guard downloadAhead, aheadTask == nil, let runner, loaded, isOnline else { return }
+        guard currentTask == nil ? pendingTasks.isEmpty : queueAllowsAhead else { return }
+        let now = Date()
+        if let aheadPausedUntil, now < aheadPausedUntil { return }
+        guard SystemPower.isFullyAwake,
+              let p = DownloadAhead.next(among: wantedPackages, waits: waits, downloaded: downloadedAhead,
+                                         retryAt: aheadRetryAt, installing: installingIDs, upcoming: upcomingIDs, now: now)
+        else { return }
+        let handle = BrewRunner.RunHandle()
+        aheadID = p.id
+        aheadHandle = handle
+        aheadTask = Task { @MainActor in
+            // brew ne dit plus « Already downloaded » : on regarde avant si le fichier est déjà là.
+            let cache = await runner.run(["--cache", p.kind.flag, p.name], timeout: 60, priority: .background)
+            let path = cache.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+            let wasThere = cache.ok && !path.isEmpty && FileManager.default.fileExists(atPath: path)
+            // --retry : un fichier déjà en cache dont la somme de contrôle ne correspond plus est téléchargé à nouveau.
+            let r = await runner.run(["fetch", p.kind.flag, "--retry", p.name], cancellable: true,
+                                     priority: .background, handle: handle)
+            self.aheadTask = nil
+            self.aheadID = nil
+            self.aheadHandle = nil
+            // Arrêté pour laisser passer une autre opération : repris plus tard, brew continue le fichier entamé.
+            guard !handle.isStopped, !r.cancelled else { return }
+            if r.ok {
+                self.downloadedAhead[p.id] = p.latestVersion
+                if !wasThere {
+                    self.appendLog(.info, tr("%@ %@ est téléchargé, prêt à installer.", p.title, p.shortVersions.latest))
+                }
+            } else {
+                // Rien de grave : l'installation téléchargera elle-même le fichier.
+                self.aheadRetryAt[p.id] = Date().addingTimeInterval(r.downloadWasCut ? 15 * 60 : 6 * 3600)
+                self.appendLog(.info, tr("Le téléchargement en avance de %@ a échoué : %@", p.title, r.failureSummary))
+            }
+            self.maybeDownloadAhead()
+        }
+    }
+
+    /// Arrête le téléchargement en avance en cours et attend qu'il soit fini.
+    private func stopDownloadAhead() async {
+        aheadHandle?.stop()
+        await aheadTask?.value
+    }
+
+    /// Avant que brew installe ces paquets : il refuse un fichier en cours de téléchargement dans un autre
+    /// processus, on attend donc la fin de ce téléchargement. Le paquet suivant se télécharge pendant l'installation.
+    private func beginInstalling(_ list: [BrewPackage]) async {
+        let ids = list.map(\.id)
+        installingIDs = Set(ids)
+        upcomingIDs.removeAll { ids.contains($0) }
+        if let aheadID, ids.contains(aheadID), let p = list.first(where: { $0.id == aheadID }) {
+            appendLog(.info, tr("%@ finit de se télécharger…", p.title))
+            await aheadTask?.value
+        }
+        maybeDownloadAhead()
+    }
+
     // MARK: Mise à jour de Brasseur lui-même
 
     /// Chemin réel de cette copie de Brasseur.
@@ -472,6 +565,7 @@ final class AppModel: ObservableObject {
             await refreshReleaseDates()
             announcePending(notify: automatic)
             maybeAutoUpgrade()
+            maybeDownloadAhead()
         }
     }
 
@@ -796,7 +890,7 @@ final class AppModel: ObservableObject {
         let expected = Set(resolve(selection).map(\.id)).subtracting(excluded)
         guard !expected.isEmpty else { return false }
         queuedIDs.formUnion(expected)
-        enqueue(title) {
+        enqueue(title, allowsAhead: true) {
             await self.performUpgrade(selection, expected: expected, excluded: excluded,
                                       approvedInUse: approvedInUse, adminPassword: adminPassword)
         }
@@ -894,6 +988,9 @@ final class AppModel: ObservableObject {
         // Brasseur ne peut pas se remplacer pendant qu'il tourne : il se met à jour en dernier, une fois fermé.
         let selfPackage = list.first(where: isSelf)
         var casks = list.filter { $0.kind == .cask && !isSelf($0) }
+        // Ordre des installations : les formules, puis les apps (sans la fenêtre du mot de passe : les « admin » d'abord).
+        upcomingIDs = (formulae + (isAutomatic ? casks : casks.filter(\.needsAdmin) + casks.filter { !$0.needsAdmin })).map(\.id)
+        defer { upcomingIDs = []; installingIDs = [] }
 
         // Fermer proprement les apps ouvertes pour les relancer après, plutôt que de laisser brew les tuer.
         var relaunch: [URL] = []
@@ -921,6 +1018,7 @@ final class AppModel: ObservableObject {
             var env = inUseCleanupProtection()
             // Ne pas embarquer des paquets utilisés via la mise à jour de leurs dépendances.
             if protectInUse { env["HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK"] = "1" }
+            await beginInstalling(formulae)
             let r = await runner.run(["upgrade", "--formula", "--yes"] + formulae.map(\.name),
                                      extraEnv: env, cancellable: true,
                                      password: isAutomatic ? autoPolicy : .prompt(operation: Self.upgradeDescription(formulae)),
@@ -948,6 +1046,7 @@ final class AppModel: ObservableObject {
                         progress?.finish([cask.id], ok: false)
                         continue
                     }
+                    await beginInstalling([cask])
                     let r = await runner.runRetryingBusyImage(args + [cask.name], cancellable: true, password: autoPolicy,
                                                               priority: .background, onLine: logSink)
                     progress?.finish([cask.id], ok: r.ok)
@@ -973,6 +1072,7 @@ final class AppModel: ObservableObject {
                         progress?.finish([cask.id], ok: false)
                         continue
                     }
+                    await beginInstalling([cask])
                     let r = await runner.runRetryingBusyImage(args + [cask.name], cancellable: true,
                                                               password: .provided(adminPassword), onLine: logSink)
                     progress?.finish([cask.id], ok: r.ok)
@@ -980,6 +1080,7 @@ final class AppModel: ObservableObject {
                 }
                 let others = casks.filter { !$0.needsAdmin }
                 if !others.isEmpty, gen == generation {
+                    await beginInstalling(others)
                     let r = await runner.runRetryingBusyImage(args + others.map(\.name), cancellable: true,
                                                               password: .prompt(operation: Self.upgradeDescription(others)),
                                                               onLine: logSink)
@@ -1569,7 +1670,9 @@ final class AppModel: ObservableObject {
 
     // MARK: File d'opérations
 
-    private func enqueue(_ label: String, _ operation: @escaping @MainActor () async -> Void) {
+    /// - Parameter allowsAhead: un téléchargement en avance peut tourner à côté (mise à jour) ; sinon, il est arrêté
+    ///   avant l'opération, puis repris après.
+    private func enqueue(_ label: String, allowsAhead: Bool = false, _ operation: @escaping @MainActor () async -> Void) {
         pendingTasks.append(label)
         let previous = queueTail
         let gen = generation
@@ -1581,13 +1684,17 @@ final class AppModel: ObservableObject {
                 return
             }
             self.currentTask = label
+            self.queueAllowsAhead = allowsAhead
+            if !allowsAhead { await self.stopDownloadAhead() }
             self.appendLog(.section, label)
             await operation()
+            self.queueAllowsAhead = false
             self.currentTask = nil
             if self.pendingTasks.isEmpty {
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(3))
                     self.maybeAutoUpgrade()
+                    self.maybeDownloadAhead()
                 }
             }
         }
@@ -1602,6 +1709,8 @@ final class AppModel: ObservableObject {
     func cancelAll() {
         generation += 1
         runner?.cancelAll()
+        // « Arrêter » vaut aussi pour le téléchargement en avance : il reprendra dans 15 minutes.
+        aheadPausedUntil = Date().addingTimeInterval(15 * 60)
         queuedIDs.removeAll()
         appendLog(.error, tr("Opérations arrêtées à votre demande."))
     }

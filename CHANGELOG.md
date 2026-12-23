@@ -2,6 +2,10 @@
 
 [Français](CHANGELOG.fr.md)
 
+## 1.7.0 — 2026-12-23
+
+- Optimized, prepared-ahead downloads: Brasseur can download updates before installing them.
+
 ## 1.6.1 — 2026-12-21
 
 - A new What's New section shows what changes in each version.

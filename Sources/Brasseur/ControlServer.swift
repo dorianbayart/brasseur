@@ -650,6 +650,7 @@ enum ControlCommands {
             "checkInterval": model.checkInterval.rawValue,
             "autoUpgrade": model.autoUpgrade,
             "releaseDelay": model.releaseDelay.rawValue,
+            "downloadAhead": model.downloadAhead,
             "quitAndRelaunch": model.quitAndRelaunch,
             "restartServices": model.restartServices,
             "notifyNewUpdates": model.notifyNewUpdates,
@@ -667,6 +668,7 @@ enum ControlCommands {
         ("checkInterval", "4 | 24 | 168 (hours)"),
         ("autoUpgrade", "true | false"),
         ("releaseDelay", "0 | 24 | 72 (hours)"),
+        ("downloadAhead", "true | false"),
         ("quitAndRelaunch", "true | false"),
         ("restartServices", "true | false"),
         ("notifyNewUpdates", "true | false"),
@@ -701,6 +703,7 @@ enum ControlCommands {
         switch key {
         case "autoCheck": model.autoCheck = try flag()
         case "autoUpgrade": model.autoUpgrade = try flag()
+        case "downloadAhead": model.downloadAhead = try flag()
         case "quitAndRelaunch": model.quitAndRelaunch = try flag()
         case "restartServices": model.restartServices = try flag()
         case "notifyNewUpdates": model.notifyNewUpdates = try flag()

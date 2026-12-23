@@ -218,7 +218,7 @@ enum MCPServer {
         Tool(name: "get_settings", title: "Settings",
              description: "Brasseur's settings.", readOnly: true) { _ in ("settings", [:]) },
         Tool(name: "change_setting", title: "Change a setting",
-             description: "Changes one setting. autoCheck, autoUpgrade, quitAndRelaunch, restartServices, notifyNewUpdates, showInDock, openWindowAtLaunch, launchAtLogin, amberMug: true or false. checkInterval: 4, 24 or 168 (hours). releaseDelay: 0, 24 or 72 (hours). badgeColor: red, amber or monochrome.",
+             description: "Changes one setting. autoCheck, autoUpgrade, downloadAhead, quitAndRelaunch, restartServices, notifyNewUpdates, showInDock, openWindowAtLaunch, launchAtLogin, amberMug: true or false. checkInterval: 4, 24 or 168 (hours). releaseDelay: 0, 24 or 72 (hours). badgeColor: red, amber or monochrome.",
              properties: ["key": ["type": "string"], "value": ["type": ["string", "boolean", "integer"]]],
              required: ["key", "value"]) { ("settings", pick($0, ["key": "key", "value": "value"])) },
         Tool(name: "export_app_list", title: "Export the app list",

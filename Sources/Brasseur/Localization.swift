@@ -421,6 +421,12 @@ private let englishStrings: [String: String] = [
         "You get security fixes as early as possible, but also a compromised version if nobody has spotted it yet.",
     "Une version infectée a le temps d'être repérée et retirée. Les corrections de sécurité arrivent plus tard, sauf si vous cliquez sur « Mettre à jour maintenant ».":
         "A compromised version has time to be spotted and pulled. Security fixes arrive later, unless you click “Upgrade Now”.",
+    "Télécharger en avance avant l'installation, quand c'est possible": "Download ahead of installation when possible",
+    "Sans délai, dès qu'une mise à jour est trouvée ; avec un délai, 15 minutes avant la fin de l'attente. L'installation commence alors sans attendre le téléchargement.":
+        "With no delay, as soon as an update is found; with a delay, 15 minutes before the wait ends. Installation then starts without waiting for the download.",
+    "%@ %@ est téléchargé, prêt à installer.": "%@ %@ is downloaded and ready to install.",
+    "Le téléchargement en avance de %@ a échoué : %@": "Downloading %@ ahead failed: %@",
+    "%@ finit de se télécharger…": "Finishing the download of %@…",
     "Mettre à jour maintenant": "Upgrade Now",
     "Mettre à jour %@ maintenant": "Upgrade %@ Now",
     "Met à jour l'app sans attendre la fin du délai": "Upgrades the app without waiting for the delay to end",

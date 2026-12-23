@@ -184,6 +184,10 @@ struct SettingsView: View {
                      : tr("Une version infectée a le temps d'être repérée et retirée. Les corrections de sécurité arrivent plus tard, sauf si vous cliquez sur « Mettre à jour maintenant »."))
             }
             .pickerStyle(.segmented)
+            Toggle(isOn: $model.downloadAhead) {
+                Text(tr("Télécharger en avance avant l'installation, quand c'est possible"))
+                Text(tr("Sans délai, dès qu'une mise à jour est trouvée ; avec un délai, 15 minutes avant la fin de l'attente. L'installation commence alors sans attendre le téléchargement."))
+            }
             Toggle(isOn: $model.quitAndRelaunch) {
                 Text(tr("Fermer puis relancer les apps ouvertes"))
                 Text(tr("Toujours avec votre accord. Sans cette option, les apps ouvertes ne sont pas mises à jour."))
