@@ -241,11 +241,13 @@ struct MenuPackageRow: View {
     static let height: CGFloat = 24
 
     @ObservedObject var store: MenuStore
-    let id: String
+    /// Place du paquet dans store.packages ; au-delà de la liste, la ligne est masquée.
+    let index: Int
 
     var body: some View {
-        if let item = store.packages.first(where: { $0.id == id }) {
-            let selected = store.highlighted == id && item.isSelectable
+        if store.packages.indices.contains(index) {
+            let item = store.packages[index]
+            let selected = store.highlighted == item.id && item.isSelectable
             let skipsWait = selected && item.isWaiting
             HStack(spacing: 6) {
                 PackageIcon(kind: item.package.kind, appPath: item.package.appPaths.first,

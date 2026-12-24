@@ -2,6 +2,11 @@
 
 [Français](CHANGELOG.fr.md)
 
+## 1.7.1 — 2026-12-24
+
+- Download progress is now shown live.
+- Fixed: the menu sometimes showed duplicate rows and extra separator lines.
+
 ## 1.7.0 — 2026-12-23
 
 - Optimized, prepared-ahead downloads: Brasseur can download updates before installing them.

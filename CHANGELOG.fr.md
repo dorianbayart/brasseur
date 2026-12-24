@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.md)
 
+## 1.7.1 — 2026-12-24
+
+- L'avancement des téléchargements s'affiche en direct.
+- Corrigé : le menu s'affichait parfois avec des lignes en double et des séparateurs en trop.
+
 ## 1.7.0 — 2026-12-23
 
 - Optimisation et préparation des téléchargements : Brasseur peut télécharger les mises à jour avant de les installer.

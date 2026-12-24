@@ -22,7 +22,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     // Lignes du menu ouvert.
     private var isOpen = false
-    private var rows: [String: NSMenuItem] = [:]
+    /// Lignes de paquets, toutes créées avant l'ouverture : la ligne n montre le n-ième paquet de store.packages,
+    /// les autres sont masquées. Ajouter ou retirer une ligne pendant que le menu est ouvert abîme son dessin
+    /// (macOS 26 : lignes en double, séparateurs en trop) ; en masquer ou en montrer ne pose pas de problème.
+    private var rows: [NSMenuItem] = []
     private var cardItem = NSMenuItem()
     private var moreItem = NSMenuItem()
     private var rowsSeparator = NSMenuItem.separator()
@@ -134,7 +137,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     /// Appelé juste avant l'ouverture du menu.
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        rows = [:]
+        rows = []
         lastHighlight = nil
         MenuActionView.forgetHighlight()
         store.highlighted = nil
@@ -148,6 +151,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         cardItem.view = card
         menu.addItem(cardItem)
 
+        rows = (0..<Self.maxRows).map(makeRow)
+        for row in rows { menu.addItem(row) }
         moreItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
         moreItem.isEnabled = false
         menu.addItem(moreItem)
@@ -214,8 +219,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     /// Les info-bulles des paquets ne changent que menu fermé : changée pendant que le menu est ouvert,
     /// une info-bulle s'affiche aussitôt à côté de sa ligne, même sans le pointeur dessus.
     private func syncToolTips() {
-        for package in store.packages {
-            guard let row = rows[package.id] else { continue }
+        for (row, package) in zip(rows, store.packages) {
             let p = package.package
             let tip = [p.versionChange, p.usageDescription, model.waits[p.id]?.help ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
             if row.toolTip != tip { row.toolTip = tip }
@@ -230,7 +234,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         } else {
             lastHighlight?.until = Date()
         }
-        store.highlighted = rows.first { $0.value === item }?.key
+        store.highlighted = packageID(of: item)
             ?? (item === cardItem && keyboardIsLatest ? MenuCard.id : nil)
     }
 
@@ -250,14 +254,19 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         }
         if store.packages != shown { store.packages = shown }
 
-        for (id, row) in rows where !shown.contains(where: { $0.id == id }) {
-            menu.removeItem(row)
-            rows[id] = nil
-        }
-        for package in shown {
-            let row = rows[package.id] ?? addRow(package)
+        for (index, row) in rows.enumerated() {
+            guard index < shown.count else { setHidden(row, true); continue }
+            let package = shown[index]
+            if row.representedObject as? String != package.id {
+                row.representedObject = package.id
+                row.title = package.package.title
+                row.toolTip = nil   // celle d'un autre paquet ; la bonne revient menu fermé
+            }
             row.isEnabled = package.isSelectable
+            setHidden(row, false)
         }
+        // Un paquet retiré de la liste fait remonter les suivants : la ligne sous le pointeur en montre un autre.
+        if isOpen, let id = packageID(of: menu.highlightedItem), store.highlighted != id { store.highlighted = id }
         if !isOpen { syncToolTips() }
 
         let busy = model.isBusy, card = store.card
@@ -318,18 +327,20 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         if item.isHidden != hidden { item.isHidden = hidden }
     }
 
-    private func addRow(_ package: MenuPackage) -> NSMenuItem {
-        let id = package.id
-        let row = NSMenuItem(title: package.package.title, action: #selector(runRow), keyEquivalent: "")
+    private func makeRow(_ index: Int) -> NSMenuItem {
+        let row = NSMenuItem(title: "", action: #selector(runRow), keyEquivalent: "")
         row.target = self
-        row.representedObject = id
-        let view = MenuRowView(rootView: MenuPackageRow(store: store, id: id))
+        row.isHidden = true
+        let view = MenuRowView(rootView: MenuPackageRow(store: store, index: index))
         fit(view, height: MenuPackageRow.height)
-        view.onClick = { [weak self] in self?.choose(id) }
+        view.onClick = { [weak self, weak row] in if let row { self?.runRow(row) } }
         row.view = view
-        menu.insertItem(row, at: menu.index(of: moreItem))
-        rows[id] = row
         return row
+    }
+
+    /// Paquet montré par cette ligne, ou nil si ce n'est pas une ligne de paquet.
+    private func packageID(of item: NSMenuItem?) -> String? {
+        rows.first { $0 === item && !$0.isHidden }?.representedObject as? String
     }
 
     private func fit<Content>(_ view: NSHostingView<Content>, height: CGFloat) {
@@ -420,7 +431,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         guard let last = lastHighlight, last.until.map({ Date().timeIntervalSince($0) < 0.2 }) ?? true else { return }
         if last.item === cardItem {
             runCardAction()
-        } else if let id = rows.first(where: { $0.value === last.item })?.key {
+        } else if let id = packageID(of: last.item) {
             choose(id)
         } else if last.item.isEnabled, menu.index(of: last.item) >= 0 {
             menu.performActionForItem(at: menu.index(of: last.item))
