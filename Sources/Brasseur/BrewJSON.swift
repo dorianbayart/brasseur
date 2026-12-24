@@ -9,6 +9,11 @@ struct InfoJSON: Decodable {
 
 struct FormulaJSON: Decodable {
     struct Versions: Decodable { let stable: String? }
+    struct Bottle: Decodable {
+        struct Spec: Decodable { let files: [String: File]? }
+        struct File: Decodable { let url: String? }
+        let stable: Spec?
+    }
     struct Installed: Decodable {
         struct Dep: Decodable { let full_name: String }
         let version: String
@@ -34,6 +39,7 @@ struct FormulaJSON: Decodable {
     let caveats: String?
     let dependencies: [String]?
     let versions: Versions?
+    let bottle: Bottle?
     let installed: [Installed]?
 }
 
@@ -43,6 +49,7 @@ struct CaskJSON: Decodable {
     let tap: String?
     let ruby_source_path: String?
     let bundle_short_version: String?
+    let url: String?
     let name: [String]?
     let desc: String?
     let homepage: String?
@@ -182,7 +189,8 @@ enum BrewParser {
                 onRequest: f.installed?.contains { $0.installed_on_request == true } ?? true,
                 autoUpdates: false, needsAdmin: false, deprecated: (f.deprecated ?? false) || (f.disabled ?? false),
                 appPaths: [], serviceStatus: service?.status, serviceUser: service?.user,
-                runtimeDeps: installed.runtime_dependencies?.map(\.full_name) ?? [], fullName: f.full_name))
+                runtimeDeps: installed.runtime_dependencies?.map(\.full_name) ?? [], fullName: f.full_name,
+                downloadURLs: f.bottle?.stable?.files?.values.compactMap(\.url).sorted() ?? []))
         }
         for c in infoRoot.casks ?? [] {
             guard let installed = c.installed else { continue }
@@ -201,7 +209,7 @@ enum BrewParser {
                 appPaths: artifacts.compactMap(\.appTarget), serviceStatus: nil, serviceUser: nil,
                 runtimeDeps: c.depends_on?["formula"]?.strings ?? [], caskDeps: c.depends_on?["cask"]?.strings ?? [],
                 tap: c.tap, sourcePath: c.ruby_source_path, bundleVersion: c.bundle_short_version,
-                fullName: c.full_token))
+                fullName: c.full_token, downloadURLs: c.url.map { [$0] } ?? []))
         }
         return result.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }

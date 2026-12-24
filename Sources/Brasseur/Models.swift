@@ -62,6 +62,8 @@ struct BrewPackage: Identifiable, Hashable, Sendable {
     var bundleVersion: String? = nil
     /// Nom avec le tap (« areguig/tap/ekiben ») : celui que donne `brew search` pour un tap tiers.
     var fullName: String? = nil
+    /// Adresses du fichier que brew téléchargera : elles disent de quel paquet vient un téléchargement.
+    var downloadURLs: [String] = []
 
     /// Vrai si `name` désigne ce paquet, par son nom court ou par son nom avec le tap.
     func isNamed(_ name: String) -> Bool { self.name == name || fullName == name }

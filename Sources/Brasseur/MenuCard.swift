@@ -39,13 +39,17 @@ struct CardState: Equatable {
             tone = .working
             action = .stop
             mug = MugState(level: Self.unknownLevel, lively: true)
+            let download = DownloadMeter.shared.state
             if let progress = model.progress, !progress.items.isEmpty {
-                mug.level = progress.fraction
+                mug.level = progress.fraction(download: progress.downloadingID == nil ? nil : download?.fraction)
                 if let item = progress.current {
                     title = tr("Mise à jour de %@", item.title)
                     let step = item.step == .waiting ? tr("Téléchargement") : tr("Installation")
-                    detail = progress.items.count > 1
-                        ? step + " · " + tr("%d sur %d", progress.position, progress.items.count) : step
+                    var parts = [step]
+                    if progress.items.count > 1 { parts.append(tr("%d sur %d", progress.position, progress.items.count)) }
+                    detail = parts.joined(separator: " · ")
+                    // Sur sa ligne : à la suite, le texte serait coupé au milieu des tailles.
+                    if item.step == .waiting, let download { detail += "\n" + download.text }
                 } else {
                     // Tout est installé : Brasseur relit les versions.
                     title = tr("Lecture des paquets…")
@@ -55,6 +59,10 @@ struct CardState: Equatable {
                 let parts = task.split(separator: "(", maxSplits: 1).map(String.init)
                 title = parts[0].trimmingCharacters(in: .whitespaces)
                 detail = parts.count > 1 ? parts[1].replacingOccurrences(of: ")", with: "") : ""
+                if let download {
+                    detail = tr("Téléchargement") + "\n" + download.text
+                    if let fraction = download.fraction { mug.level = max(Self.unknownLevel, fraction) }
+                }
             }
         } else if !model.loaded {
             if let error = model.loadError {

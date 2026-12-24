@@ -334,6 +334,7 @@ extension ReleaseWait {
 
 struct StatusBar: View {
     @ObservedObject private var model = AppModel.shared
+    @ObservedObject private var meter = DownloadMeter.shared
     let showLog: () -> Void
 
     var body: some View {
@@ -341,6 +342,14 @@ struct StatusBar: View {
             if let task = model.currentTask {
                 ProgressView().controlSize(.small)
                 Button(task, action: showLog).buttonStyle(.link).lineLimit(1)
+                if let download = meter.state {
+                    if let fraction = download.fraction {
+                        ProgressView(value: fraction).progressViewStyle(.linear).controlSize(.small).frame(width: 90)
+                            .accessibilityLabel(tr("Téléchargement"))
+                    }
+                    Text(download.text).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).fixedSize()
+                        .help(tr("Téléchargement"))
+                }
                 if !model.pendingTasks.isEmpty {
                     Text(trn(model.pendingTasks.count, "%d autre opération en attente", "%d autres opérations en attente"))
                         .foregroundStyle(.secondary)

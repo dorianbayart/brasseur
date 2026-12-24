@@ -1688,6 +1688,7 @@ final class AppModel: ObservableObject {
             if !allowsAhead { await self.stopDownloadAhead() }
             self.appendLog(.section, label)
             await operation()
+            DownloadMeter.shared.stop()
             self.queueAllowsAhead = false
             self.currentTask = nil
             if self.pendingTasks.isEmpty {
@@ -1727,6 +1728,7 @@ final class AppModel: ObservableObject {
                     progress.read(line)
                     if progress != self.progress { self.progress = progress }
                 }
+                if self.currentTask != nil, let runner = self.runner { DownloadMeter.shared.read(line, runner: runner) }
             }
         }
     }

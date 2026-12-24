@@ -16,6 +16,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let store = MenuStore(.shared)
     private var observation: AnyCancellable?
     private var servicesObservation: AnyCancellable?
+    private var downloadObservation: AnyCancellable?
     private var refreshScheduled = false
     private var model: AppModel { AppModel.shared }
 
@@ -62,6 +63,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         // objectWillChange précède la modification : la mise à jour se fait au tour suivant de la boucle,
         // une seule fois pour toutes les modifications d'un même tour (une file qui avance en publie plusieurs).
         observation = model.objectWillChange.sink { [weak self] _ in self?.scheduleRefresh() }
+        downloadObservation = DownloadMeter.shared.objectWillChange.sink { [weak self] _ in self?.scheduleRefresh() }
         servicesObservation = ServicesModel.shared.objectWillChange.sink { [weak self] _ in self?.scheduleRefresh() }
         refresh()
     }
@@ -112,7 +114,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             button.needsDisplay = true
         }
         placeMug()
-        let summary = [card.title, card.detail].filter { !$0.isEmpty }.joined(separator: ", ")
+        let summary = [card.title, card.detail.replacingOccurrences(of: "\n", with: ", ")].filter { !$0.isEmpty }.joined(separator: ", ")
         if button.toolTip != summary { button.toolTip = summary }
         // VoiceOver lit l'état, pas seulement le nom de l'app : « Brasseur, 4 mises à jour disponibles ».
         let label = "Brasseur, " + summary

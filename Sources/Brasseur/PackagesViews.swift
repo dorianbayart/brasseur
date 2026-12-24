@@ -500,13 +500,19 @@ struct PackagesNotLoaded: View {
 /// À la place du bouton d'un paquet ou d'une app à confier : en cours, ou en attente dans la file.
 struct QueueState: View {
     @ObservedObject private var model = AppModel.shared
+    @ObservedObject private var meter = DownloadMeter.shared
     let id: String
 
     var body: some View {
         if model.activeIDs.contains(id) {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
-                Text(tr("En cours…")).foregroundStyle(.secondary)
+                // Seulement sur la ligne du paquet qui se télécharge.
+                if model.progress?.downloadingID == id, let percent = meter.state?.percent {
+                    Text(percent).monospacedDigit().foregroundStyle(.secondary).help(tr("Téléchargement"))
+                } else {
+                    Text(tr("En cours…")).foregroundStyle(.secondary)
+                }
             }
         } else {
             Label(tr("En attente…"), systemImage: "clock").foregroundStyle(.secondary)

@@ -170,6 +170,7 @@ private let englishStrings: [String: String] = [
     "Téléchargement": "Downloading",
     "Installation": "Installing",
     "%d sur %d": "%d of %d",
+    "%@ sur %@": "%@ of %@",
     "%@ n'a pas été mis à jour": "%@ wasn't upgraded",
     "%d paquets n'ont pas été mis à jour": "%d packages weren't upgraded",
     "Téléchargement coupé.": "The download was cut off.",
