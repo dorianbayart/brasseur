@@ -522,6 +522,7 @@ enum ControlCommands {
         var d: [String: Any] = ["name": s.name, "state": stateName(s.state), "running": s.isRunning, "loaded": s.loaded,
                                 "launchAtLogin": s.registered, "system": s.system,
                                 "ports": s.ports.map { ["port": $0.number, "localOnly": $0.localOnly] }]
+        if !s.portsKnown { d["ports"] = nil; d["portsKnown"] = false }   // pas de liste vide trompeuse
         if let pid = s.pid { d["pid"] = Int(pid) }
         if case .failed(let code) = s.state, let code { d["exitCode"] = code }
         if !s.logFiles.isEmpty { d["logFiles"] = s.logFiles }
@@ -541,6 +542,7 @@ enum ControlCommands {
 
     private static func line(_ s: BrewService) -> String {
         var text = "  \(s.name)  \(s.stateLabel)"
+        if !s.portsKnown { text += "  " + tr("ports inconnus") }
         if !s.ports.isEmpty { text += "  " + tr("ports %@", s.ports.map { String($0.number) }.joined(separator: ", ")) }
         if s.registered { text += "  " + (s.system ? tr("(au démarrage du Mac)") : tr("(à l'ouverture de session)")) }
         return text

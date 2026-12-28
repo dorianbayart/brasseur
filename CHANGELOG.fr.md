@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.md)
 
+## 1.7.5 — 2026-12-28
+
+- Les mises à jour sont maintenant téléchargées en avance par défaut.
+- Quand une nouvelle version de macOS empêche Brasseur de vérifier une information, il le dit au lieu d'en afficher une fausse.
+
 ## 1.7.4 — 2026-12-28
 
 - Corrigé : sur macOS 27, les icônes du menu avaient disparu.

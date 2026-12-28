@@ -24,7 +24,7 @@ enum SelfTest {
             let (i, o, s, q) = await (info, outdated, services, search)
             do {
                 var list = try BrewParser.packages(info: i.stdout, outdated: o.stdout, services: s.ok ? s.stdout : nil)
-                let usage = ProcessScanner.usage(for: list, prefix: runner.prefix)
+                let usage = ProcessScanner.usage(for: list, prefix: runner.prefix) ?? [:]
                 for idx in list.indices { list[idx].apply(usage[list[idx].id]) }
                 let outdatedList = list.filter(\.outdated)
                 print("brew: \(runner.brewPath)")
@@ -215,6 +215,16 @@ extension SelfTest {
         tcp4 192.168.1.10:50001<->1.2.3.4:22,Established,
         """)
         check("nettop : mêmes ports que netstat", nettop == parsed)
+        check("ports : la lecture retrouve un port ouvert à l'instant", ServiceScanner.findsOwnPort())
+        check("ports : une lecture toujours vide est repérée", !ServiceScanner.findsOwnPort { [:] })
+        check("ports : une lecture qui ne voit que les autres est repérée", !ServiceScanner.findsOwnPort { parsed })
+        let running = ProcessScanner.executablePaths()
+        check("programmes : Brasseur et le système sont visibles", ProcessScanner.isReliable(running))
+        check("programmes : une liste vide est repérée", !ProcessScanner.isReliable([]))
+        check("programmes : ne voir que soi est repéré", !ProcessScanner.isReliable(running.filter { !$0.hasPrefix("/System/") }))
+        check("accès au disque : fichier disparu, impossible à vérifier", PermissionStore.hasFullDiskAccess(path: "/Library/fichier-absent-\(UUID())") == nil)
+        check("accès au disque : fichier ouvert, autorisé", PermissionStore.hasFullDiskAccess(path: "/etc/hosts") == true)
+        check("accès au disque : le fichier testé existe encore", PermissionStore.hasFullDiskAccess() != nil)
 
         let done = DispatchSemaphore(value: 0)
         Task.detached {

@@ -66,8 +66,17 @@ enum ProcessScanner {
         var extensions: [String] = []
     }
 
-    /// Associe chaque identifiant de paquet à ce qui tourne depuis ses fichiers.
-    static func usage(for packages: [BrewPackage], prefix: String) -> [String: Usage] {
+    /// macOS montre encore les programmes lancés : on y trouve Brasseur, et des programmes du système.
+    /// Sinon une liste vide ferait passer toutes les apps pour fermées.
+    static func isReliable(_ paths: [String]) -> Bool {
+        guard let own = path(of: getpid()) else { return false }
+        return paths.contains(own) && paths.contains { $0.hasPrefix("/System/") }
+    }
+
+    /// Associe chaque identifiant de paquet à ce qui tourne depuis ses fichiers ; nil si macOS ne le dit plus.
+    static func usage(for packages: [BrewPackage], prefix: String) -> [String: Usage]? {
+        let running = executablePaths()
+        guard isReliable(running) else { return nil }
         let cellar = prefix + "/Cellar/"
         let caskroom = prefix + "/Caskroom/"
         var appOwner: [String: String] = [:]
@@ -77,7 +86,7 @@ enum ProcessScanner {
 
         var processes: [String: Set<String>] = [:]
         var extensions: [String: Set<String>] = [:]
-        for path in executablePaths() {
+        for path in running {
             var owner: String?
             if path.hasPrefix(cellar) {
                 let name = path.dropFirst(cellar.count).split(separator: "/").first.map(String.init)

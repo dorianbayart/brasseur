@@ -42,6 +42,8 @@ struct BrewService: Identifiable, Equatable, Sendable {
     let errorLogPath: String?
     /// Ports TCP sur lesquels il attend des connexions (lui ou ses sous-processus).
     let ports: [ListeningPort]
+    /// Faux quand macOS ne dit plus quels ports sont ouverts : la liste vide ne veut alors rien dire.
+    var portsKnown = true
 
     var isRunning: Bool { state == .running }
 
@@ -79,6 +81,8 @@ struct BrewService: Identifiable, Equatable, Sendable {
 
     /// « 8384, 22000 », ou vide.
     var portsText: String { ports.map { String($0.number) }.joined(separator: ", ") }
+
+    static var portsUnknownHelp: String { tr("Impossible à vérifier sur cette version de macOS") }
 
     /// Ce que dit le menu sous le nom : « En marche · 8384, 22000 ».
     var summary: String {
@@ -213,6 +217,7 @@ final class ServicesModel: ObservableObject {
     private var refreshing = false
     private var refreshAgain = false
     private var lastRefresh: Date?
+    private var portsProblemLogged = false
 
     var runningCount: Int { services.filter(\.isRunning).count }
 
@@ -252,6 +257,10 @@ final class ServicesModel: ObservableObject {
         #if TOURNAGE
         list = Tournage.shared.retouche(list)
         #endif
+        if !portsProblemLogged, list.contains(where: { !$0.portsKnown }) {
+            portsProblemLogged = true
+            AppModel.shared.appendLog(.info, tr("Brasseur n'arrive pas à lire les ports des services sur cette version de macOS. Le reste fonctionne normalement."))
+        }
         if list != services { services = list }
         let has = !list.isEmpty
         if WindowState.shared.hasServices != has { WindowState.shared.hasServices = has }
@@ -376,7 +385,7 @@ enum ServiceScanner {
 
             var ports = Set<ListeningPort>()
             if let pid, state == .running {
-                for p in [pid] + ProcessScanner.descendants(of: pid) { ports.formUnion(listening[p] ?? []) }
+                for p in [pid] + ProcessScanner.descendants(of: pid) { ports.formUnion(listening?[p] ?? []) }
             }
             // Un même port ouvert en IPv4 et en IPv6 : joignable du réseau si l'un des deux l'est.
             let merged = Dictionary(grouping: ports, by: \.number).map { number, list in
@@ -387,7 +396,8 @@ enum ServiceScanner {
                                pid: state == .running ? pid : nil, exitCode: exitCode,
                                registered: registered, system: system, owner: info.user, brewStatus: info.status,
                                file: file, command: info.command, logPath: info.log_path,
-                               errorLogPath: info.error_log_path, ports: merged)
+                               errorLogPath: info.error_log_path, ports: merged,
+                               portsKnown: listening != nil || state != .running)
         }
         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
@@ -438,12 +448,38 @@ enum ServiceScanner {
     /// Ports TCP en écoute, par processus, ceux de root compris, sans mot de passe (lsof ne voit que les processus
     /// de l'utilisateur). Jusqu'à macOS 26, `netstat -anv`. Depuis macOS 27, netstat lancé par une app ne liste
     /// plus aucune connexion, sans signaler d'erreur (depuis le Terminal, il marche) : nettop les donne encore.
-    static func listeningPorts() -> [Int32: Set<ListeningPort>] {
+    private static func readPorts() -> [Int32: Set<ListeningPort>] {
         if #unavailable(macOS 27) {
             let ports = run("/usr/sbin/netstat", ["-anv", "-p", "tcp"]).map(parseNetstat) ?? [:]
             if !ports.isEmpty { return ports }
         }
         return run("/usr/bin/nettop", ["-L", "1", "-m", "tcp", "-n", "-x", "-J", "state"]).map(parseNettop) ?? [:]
+    }
+
+    /// Les ports en écoute, ou nil si macOS ne les donne plus : une liste vide n'est crue qu'après vérification.
+    static func listeningPorts() -> [Int32: Set<ListeningPort>]? {
+        let ports = readPorts()
+        return !ports.isEmpty || findsOwnPort(readPorts) ? ports : nil
+    }
+
+    /// Ouvre un port un instant, joignable de ce Mac seulement, et regarde si la lecture le retrouve.
+    static func findsOwnPort(_ read: () -> [Int32: Set<ListeningPort>] = readPorts) -> Bool {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")   // port 0 : macOS en choisit un libre
+        var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let opened = withUnsafeMutablePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(fd, $0, size) == 0 && listen(fd, 1) == 0 && getsockname(fd, $0, &size) == 0
+            }
+        }
+        guard opened else { return false }
+        let port = Int(UInt16(bigEndian: address.sin_port))
+        return read()[getpid()]?.contains(ListeningPort(number: port, localOnly: true)) ?? false
     }
 
     /// « tcp4  0  0  127.0.0.1.8384  *.*  LISTEN  0  0  131072  131072  syncthing:21585  … »

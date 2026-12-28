@@ -61,7 +61,7 @@ qui n'est pas utilisé. Les deux se règlent ou se désactivent au même endroit
 - **Des téléchargements optimisés et préparés :** Brasseur peut télécharger les mises à
   jour avant de les installer, 15 minutes avant la fin du délai s'il y en a un. Dans une
   série de mises à jour, l'app suivante se télécharge pendant que la précédente
-  s'installe. Désactivé par défaut.
+  s'installe. Activé par défaut.
 - **Il installe les mêmes apps sur un autre Mac :** exportez la liste de vos apps, importez-la
   sur l'autre Mac, et choisissez ce que Brasseur y installe.
 - **Une vraie interface pour Homebrew :** mises à jour, paquets installés, recherche,

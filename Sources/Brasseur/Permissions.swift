@@ -34,6 +34,7 @@ enum Permission {
 final class PermissionStore: ObservableObject {
     static let shared = PermissionStore()
 
+    /// nil : impossible à vérifier sur cette version de macOS.
     @Published private(set) var fullDiskAccess = PermissionStore.hasFullDiskAccess()
     /// nil : pas encore vérifié, ou aucune app de /Applications ne permet de le vérifier.
     @Published private(set) var appManagement: Bool?
@@ -77,10 +78,10 @@ final class PermissionStore: ObservableObject {
 
     /// Ce fichier ne s'ouvre qu'avec l'accès complet au disque. C'est la base du système et non celle de
     /// l'utilisateur, que Homebrew teste : macOS 27 l'a déplacée, et le test répondait toujours non.
-    nonisolated static func hasFullDiskAccess() -> Bool {
-        let path = "/Library/Application Support/com.apple.TCC/TCC.db"
+    /// nil quand ce fichier manque aussi : on ne sait pas, ce qui n'est pas un refus.
+    nonisolated static func hasFullDiskAccess(path: String = "/Library/Application Support/com.apple.TCC/TCC.db") -> Bool? {
         let fd = open(path, O_RDONLY)
-        guard fd >= 0 else { return false }
+        guard fd >= 0 else { return errno == EPERM || errno == EACCES ? false : nil }
         close(fd)
         return true
     }

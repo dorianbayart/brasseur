@@ -55,7 +55,7 @@ or turned off there.
   lower the risk of installing a compromised one. Off by default.
 - **Optimized, prepared-ahead downloads:** Brasseur can download updates before installing
   them, 15 minutes before the delay ends if there is one. In a series of upgrades, the next
-  app downloads while the previous one installs. Off by default.
+  app downloads while the previous one installs. On by default.
 - **Installs the same apps on another Mac:** export the list of your apps, import it on the
   other Mac, and choose what Brasseur installs there.
 - **A full Homebrew GUI:** updates, installed packages, search, install, uninstall,

@@ -45,6 +45,19 @@ private let englishStrings: [String: String] = [
         "The operation succeeded. Homebrew just couldn't rebuild pkgconf: Apple's developer tools need an update.",
     "Mettre à jour les Command Line Tools d'Apple…": "Update Apple's Command Line Tools…",
     "Mettre à jour Xcode…": "Update Xcode…",
+    // Vérifications : ce que macOS ne permet plus de lire
+    "Impossible à vérifier": "Can't be checked",
+    "Impossible à vérifier sur cette version de macOS": "Can't be checked on this version of macOS",
+    "Ouvrir le réglage…": "Open Setting…",
+    "Ouvrir le réglage « %@ »": "Open the “%@” setting",
+    "Inconnus": "Unknown",
+    "ports inconnus": "ports unknown",
+    "Brasseur n'arrive pas à lire les ports des services sur cette version de macOS. Le reste fonctionne normalement.":
+        "Brasseur can't read the ports used by services on this version of macOS. Everything else works normally.",
+    "Brasseur n'arrive pas à voir quelles apps sont ouvertes sur cette version de macOS.":
+        "Brasseur can't see which apps are open on this version of macOS.",
+    "La mise à jour automatique est en pause, pour ne pas toucher à une app que vous utilisez.":
+        "Automatic upgrades are paused, so that an app you're using isn't touched.",
     "Installer les Command Line Tools d'Apple…": "Install Apple's Command Line Tools…",
     "Homebrew en a besoin pour compiler certains paquets. Tout le reste continue de fonctionner.":
         "Homebrew needs them to compile some packages. Everything else keeps working.",

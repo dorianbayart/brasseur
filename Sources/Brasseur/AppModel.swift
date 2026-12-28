@@ -121,6 +121,8 @@ final class AppModel: ObservableObject {
     private var generation = 0
     private var lastAttempt: Date?
     private var lastAttemptFailed = false
+    /// Faux quand macOS ne montre plus les programmes lancés : plus rien ne se met à jour tout seul.
+    private var usageKnown = true
     /// Dates des outils d'Apple quand Homebrew les a trouvés trop anciens.
     private var appleToolsDates: [Date?] = []
     private var checkQueued = false
@@ -173,7 +175,7 @@ final class AppModel: ObservableObject {
         defaults.register(defaults: [
             Keys.interval: CheckInterval.fourHours.rawValue, Keys.autoCheck: true, Keys.restartServices: true,
             Keys.quitRelaunch: true, Keys.notify: false, Keys.autoUpgrade: true, Keys.dock: true, Keys.openAtLaunch: true,
-            Keys.amberMug: true, Keys.badgeColor: BadgeColor.amber.rawValue, Keys.downloadAhead: false,
+            Keys.amberMug: true, Keys.badgeColor: BadgeColor.amber.rawValue, Keys.downloadAhead: true,
         ])
         learnedAdmin = Set(defaults.stringArray(forKey: Keys.learnedAdmin) ?? [])
         checkInterval = CheckInterval(savedHours: defaults.double(forKey: Keys.interval))
@@ -390,7 +392,7 @@ final class AppModel: ObservableObject {
         #if TOURNAGE
         if true { return }
         #endif
-        guard autoUpgrade, runner != nil, loaded, isOnline, !isBusy else { return }
+        guard autoUpgrade, usageKnown, runner != nil, loaded, isOnline, !isBusy else { return }
         if let lastAutoRun, Date().timeIntervalSince(lastAutoRun) < 120 { return }
         // Brasseur ne se met à jour que quand il n'y a plus rien d'autre à faire.
         let selfUpdate = autoEligiblePackages.isEmpty ? selfUpdateCandidate : nil
@@ -705,10 +707,15 @@ final class AppModel: ObservableObject {
         }.value
         switch parsed {
         case .success(var list):
-            let usage = ProcessScanner.usage(for: list, prefix: runner.prefix)
+            let usage = readUsage(of: list, prefix: runner.prefix)
             let previous = Dictionary(packages.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             for idx in list.indices {
-                list[idx].apply(usage[list[idx].id])
+                if let usage {
+                    list[idx].apply(usage[list[idx].id])
+                } else if let old = previous[list[idx].id] {
+                    list[idx].runningProcesses = old.runningProcesses
+                    list[idx].runningExtensions = old.runningExtensions
+                }
                 if learnedAdmin.contains(list[idx].id) { list[idx].needsAdmin = true }
                 // Taille déjà connue pour la même version : on la garde.
                 if let old = previous[list[idx].id], old.installedVersion == list[idx].installedVersion {
@@ -809,14 +816,24 @@ final class AppModel: ObservableObject {
         if changed { packages = list }
     }
 
+    /// Ce qui tourne en ce moment, ou nil si macOS ne le dit plus : dit une fois, et l'automatique s'arrête.
+    private func readUsage(of list: [BrewPackage], prefix: String) -> [String: ProcessScanner.Usage]? {
+        let usage = ProcessScanner.usage(for: list, prefix: prefix)
+        if usage == nil, usageKnown {
+            let problem = tr("Brasseur n'arrive pas à voir quelles apps sont ouvertes sur cette version de macOS.")
+            fail(autoUpgrade ? problem + " " + tr("La mise à jour automatique est en pause, pour ne pas toucher à une app que vous utilisez.") : problem)
+        }
+        usageKnown = usage != nil
+        return usage
+    }
+
     func refreshUsage() {
         let found = markOpen(handoverFound)
         if found != handoverFound { handoverFound = found }
         #if TOURNAGE
         if true { return }   // l'utilisation des paquets est fixée par le tournage
         #endif
-        guard let runner, !packages.isEmpty else { return }
-        let usage = ProcessScanner.usage(for: packages, prefix: runner.prefix)
+        guard let runner, !packages.isEmpty, let usage = readUsage(of: packages, prefix: runner.prefix) else { return }
         var changed = false
         var list = packages
         for idx in list.indices {
@@ -925,7 +942,7 @@ final class AppModel: ObservableObject {
         case .idsExceptInUse(let ids): return outdatedPackages.filter { ids.contains($0.id) && !$0.pinned && !$0.inUse }
         case .all: return pendingPackages
         case .allExceptInUse: return pendingPackages.filter { !$0.inUse }
-        case .automatic: return autoEligiblePackages
+        case .automatic: return usageKnown ? autoEligiblePackages : []
         }
     }
 

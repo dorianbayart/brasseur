@@ -2,6 +2,11 @@
 
 [Français](CHANGELOG.fr.md)
 
+## 1.7.5 — 2026-12-28
+
+- Updates are now downloaded ahead of time by default.
+- When a new version of macOS keeps Brasseur from checking something, it says so instead of showing wrong information.
+
 ## 1.7.4 — 2026-12-28
 
 - Fixed: on macOS 27, the menu icons had disappeared.

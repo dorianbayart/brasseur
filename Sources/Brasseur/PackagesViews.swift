@@ -845,7 +845,7 @@ struct PackageConfirmations: ViewModifier {
                         Button(tr("Désinstaller et effacer ses données (--zap)"), role: .destructive) {
                             model.uninstall(package, zap: true)
                         }
-                        if !PermissionStore.hasFullDiskAccess() {
+                        if PermissionStore.hasFullDiskAccess() == false {
                             Button(Permission.fullDiskAccess.openLabel) { Permission.fullDiskAccess.openSettings() }
                         }
                     }
@@ -857,7 +857,7 @@ struct PackageConfirmations: ViewModifier {
                     Text(confirmation.message)
                 case .uninstall(let package):
                     // Sans l'accès complet au disque, un --zap peut s'arrêter en route (dossier protégé par macOS).
-                    if package.kind == .cask && !PermissionStore.hasFullDiskAccess() {
+                    if package.kind == .cask && PermissionStore.hasFullDiskAccess() == false {
                         Text("brew uninstall \(package.kind.flag) \(package.name)\n\n"
                              + tr("Pour effacer toutes ses données, Brasseur a parfois besoin de l'accès complet au disque, qu'il n'a pas."))
                     } else {

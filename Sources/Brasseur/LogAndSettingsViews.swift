@@ -295,9 +295,13 @@ struct SettingsView: View {
                 Label(tr("Autorisé"), systemImage: "checkmark.circle.fill")
                     .foregroundStyle(StatusTone.success.ink)
             } else {
-                Button(tr("Autoriser…")) { permission.openSettings() }
-                    .controlSize(.small)
-                    .accessibilityLabel(tr("Autoriser Brasseur dans « %@ »", title))
+                HStack {
+                    if granted == nil { Text(tr("Impossible à vérifier")).foregroundStyle(.secondary) }
+                    Button(granted == nil ? tr("Ouvrir le réglage…") : tr("Autoriser…")) { permission.openSettings() }
+                        .controlSize(.small)
+                        .accessibilityLabel(granted == nil ? tr("Ouvrir le réglage « %@ »", title)
+                                                           : tr("Autoriser Brasseur dans « %@ »", title))
+                }
             }
         } label: {
             Text(title)

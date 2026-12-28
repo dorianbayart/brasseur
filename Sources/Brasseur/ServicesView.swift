@@ -19,11 +19,11 @@ struct ServicesView: View {
                 TableColumn(tr("État")) { s in ChipCell(chips: ServiceChips.chips(for: s)) }
                     .width(min: 40, ideal: 130, max: 220)
                 TableColumn(tr("Ports")) { s in
-                    Text(s.ports.isEmpty ? "—" : s.portsText)
+                    Text(!s.portsKnown ? tr("Inconnus") : s.ports.isEmpty ? "—" : s.portsText)
                         .monospacedDigit()
                         .foregroundStyle(s.ports.isEmpty ? .secondary : .primary)
                         .lineLimit(1)
-                        .help(s.ports.map(\.help).joined(separator: "\n"))
+                        .help(s.portsKnown ? s.ports.map(\.help).joined(separator: "\n") : BrewService.portsUnknownHelp)
                 }
                 .width(min: 100, ideal: 110, max: 200)
                 TableColumn(tr("Lancement")) { s in
@@ -305,7 +305,9 @@ private struct ServiceInspector: View {
 
                 InspectorSection {
                     InspectorField(tr("État")) { selectable(service.stateHelp) }
-                    if !service.ports.isEmpty {
+                    if !service.portsKnown {
+                        InspectorField(tr("Ports")) { selectable(BrewService.portsUnknownHelp) }
+                    } else if !service.ports.isEmpty {
                         InspectorField(tr("Ports")) { selectable(service.ports.map(\.help).joined(separator: "\n")) }
                     }
                     InspectorField(tr("Lancé par")) { selectable(owner) }
