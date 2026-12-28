@@ -1,0 +1,42 @@
+# Relance la release quand GitHub n'avait aucun Mac libre : il annule alors le job au bout de 15 minutes,
+# sans l'avoir commencé, et ne réessaie pas. Une vraie erreur (compilation, signature…) n'est jamais relancée.
+# Tourne sous Linux : aucun Mac n'est nécessaire pour ce contrôle.
+name: Relance
+
+on:
+  schedule: # toutes les 45 minutes : « */45 » donnerait 45 puis 15 minutes, d'où un cycle de 3 heures
+    - cron: "7,52 0-23/3 * * *"
+    - cron: "37 1-23/3 * * *"
+    - cron: "22 2-23/3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write # pour relancer la release
+
+concurrency: relance
+
+jobs:
+  relance:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Relancer la release si aucun Mac n'était libre
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # La dernière release seulement : une version plus récente remplace celle qui n'est pas sortie.
+          read -r id tag conclusion attempt < <(gh run list --workflow release.yml --event push --limit 1 \
+            --json databaseId,headBranch,conclusion,attempt \
+            --jq '.[] | "\(.databaseId) \(.headBranch) \(if .conclusion == "" then "en-cours" else .conclusion end) \(.attempt)"')
+          echo "$tag : $conclusion (tentative $attempt)"
+          if [ "$conclusion" != "failure" ]; then echo "Rien à relancer."; exit 0; fi
+          # Un job qui a eu un Mac a un nom de machine et des étapes : son échec est réel.
+          started=$(gh api "repos/$GH_REPO/actions/runs/$id/jobs" \
+            --jq '[.jobs[] | select((.runner_name // "") != "" or (.steps | length) > 0)] | length')
+          if [ "$started" != "0" ]; then echo "Échec réel, à corriger : pas de relance."; exit 0; fi
+          # GitHub refuse au-delà de 50 relances.
+          if [ "$attempt" -gt 50 ]; then echo "::warning::$tag : 50 relances sans Mac libre, GitHub n'en accepte pas plus."; exit 0; fi
+          gh run rerun "$id" --failed
+          echo "::notice::$tag relancée : aucun Mac n'était libre."
