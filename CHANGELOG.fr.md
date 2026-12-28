@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md)
 
+## 1.7.3 — 2026-12-28
+
+- Corrigé : après le passage à une nouvelle version de macOS, Brasseur annonçait à tort que la recherche de mises à jour avait échoué.
+
 ## 1.7.2 — 2026-12-28
 
 - Corrigé : sur macOS 27, les services en marche n'avaient plus leur pastille violette dans le menu.

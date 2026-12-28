@@ -28,6 +28,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var pendingTasks: [String] = []
     @Published private(set) var lastCheck: Date?
     @Published private(set) var lastCheckError: String?
+    /// Homebrew réclame des outils d'Apple plus récents, jusqu'à leur mise à jour (voir AppleTools).
+    @Published private(set) var appleTools: AppleTools?
     @Published var lastOperationError: OperationError?
     /// Paquets en cours de mise à jour (ou apps à confier, par leur chemin), et ceux qui attendent leur tour dans la file.
     @Published private(set) var activeIDs = Set<String>()
@@ -119,6 +121,8 @@ final class AppModel: ObservableObject {
     private var generation = 0
     private var lastAttempt: Date?
     private var lastAttemptFailed = false
+    /// Dates des outils d'Apple quand Homebrew les a trouvés trop anciens.
+    private var appleToolsDates: [Date?] = []
     private var checkQueued = false
     private var lastAutoRun: Date?
     private var lastSpotlightWarning: Date?
@@ -339,6 +343,7 @@ final class AppModel: ObservableObject {
 
     /// Lance `brew update` quand c'est dû : intervalle normal, ou 15 min après un échec.
     func scheduleTick() {
+        if appleTools != nil, AppleTools.installedDates() != appleToolsDates { appleTools = nil }
         guard autoCheck, runner != nil, isOnline, !checkQueued else { return }
         let due: Date
         if lastAttemptFailed, let lastAttempt {
@@ -516,7 +521,9 @@ final class AppModel: ObservableObject {
     private func reportSelfUpdate() {
         guard let log = Self.selfUpdateLog, let text = try? String(contentsOf: log, encoding: .utf8) else { return }
         try? FileManager.default.removeItem(at: log)
-        if text.contains("status=0") {
+        let result = CommandResult(status: text.contains("status=0") ? 0 : 1, stdout: Data(text.utf8), stderr: "",
+                                   timedOut: false, cancelled: false)
+        if succeeded(result) {
             defaults.removeObject(forKey: Keys.selfUpdateAttempt)
             let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
             appendLog(.success, tr("Brasseur a été mis à jour en version %@.", version))
@@ -549,7 +556,7 @@ final class AppModel: ObservableObject {
         } else {
             let result = await runner.run(["update"], timeout: 300, cancellable: true,
                                          priority: automatic ? .background : .utility, onLine: logSink)
-            if result.ok {
+            if succeeded(result) {
                 lastAttemptFailed = false
                 lastCheckError = nil
                 lastCheck = Date()
@@ -567,6 +574,21 @@ final class AppModel: ObservableObject {
             maybeAutoUpgrade()
             maybeDownloadAhead()
         }
+    }
+
+    /// brew a fait ce qu'on lui demandait, même s'il finit en erreur pour n'avoir pas pu recompiler pkgconf.
+    private func succeeded(_ r: CommandResult) -> Bool {
+        if r.ok { return true }
+        let tools = r.cancelled ? nil : AppleTools(output: r.stdoutString + "\n" + r.stderr)
+        if let tools {
+            appleToolsDates = AppleTools.installedDates()
+            appleTools = tools
+        }
+        guard r.onlyPkgconfFailed else { return false }
+        appendLog(.info, tools == nil
+            ? tr("L'opération a réussi. Homebrew n'a seulement pas pu recompiler pkgconf pour cette version de macOS.")
+            : tr("L'opération a réussi. Homebrew n'a seulement pas pu recompiler pkgconf : les outils de développement d'Apple sont à mettre à jour."))
+        return true
     }
 
     /// Prévient des mises à jour à faire dont on n'a pas encore parlé : trouvées à l'instant, ou dont l'attente se termine.
@@ -1024,8 +1046,9 @@ final class AppModel: ObservableObject {
                                      password: isAutomatic ? autoPolicy : .prompt(operation: Self.upgradeDescription(formulae)),
                                      priority: isAutomatic ? .background : .utility,
                                      onLine: logSink)
-            progress?.finish(formulae.map(\.id), ok: r.ok)
-            if !r.ok {
+            let ok = succeeded(r)
+            progress?.finish(formulae.map(\.id), ok: ok)
+            if !ok {
                 failures.append(contentsOf: formulae.map(\.name))
                 // Une seule commande pour toutes les formules : un téléchargement coupé les fait toutes échouer.
                 if r.downloadWasCut { cutDownloads.formUnion(formulae.map(\.name)) }
@@ -1049,8 +1072,9 @@ final class AppModel: ObservableObject {
                     await beginInstalling([cask])
                     let r = await runner.runRetryingBusyImage(args + [cask.name], cancellable: true, password: autoPolicy,
                                                               priority: .background, onLine: logSink)
-                    progress?.finish([cask.id], ok: r.ok)
-                    guard !r.ok else { continue }
+                    let ok = succeeded(r)
+                    progress?.finish([cask.id], ok: ok)
+                    guard !ok else { continue }
                     failures.append(cask.name)
                     let text = (r.stderr + r.stdoutString).lowercased()
                     if r.downloadWasCut {
@@ -1075,8 +1099,9 @@ final class AppModel: ObservableObject {
                     await beginInstalling([cask])
                     let r = await runner.runRetryingBusyImage(args + [cask.name], cancellable: true,
                                                               password: .provided(adminPassword), onLine: logSink)
-                    progress?.finish([cask.id], ok: r.ok)
-                    if !r.ok { failures.append(cask.name); appendLog(.error, r.failureSummary) }
+                    let ok = succeeded(r)
+                    progress?.finish([cask.id], ok: ok)
+                    if !ok { failures.append(cask.name); appendLog(.error, r.failureSummary) }
                 }
                 let others = casks.filter { !$0.needsAdmin }
                 if !others.isEmpty, gen == generation {
@@ -1084,8 +1109,9 @@ final class AppModel: ObservableObject {
                     let r = await runner.runRetryingBusyImage(args + others.map(\.name), cancellable: true,
                                                               password: .prompt(operation: Self.upgradeDescription(others)),
                                                               onLine: logSink)
-                    progress?.finish(others.map(\.id), ok: r.ok)
-                    if !r.ok { failures.append(contentsOf: others.map(\.name)); appendLog(.error, r.failureSummary) }
+                    let ok = succeeded(r)
+                    progress?.finish(others.map(\.id), ok: ok)
+                    if !ok { failures.append(contentsOf: others.map(\.name)); appendLog(.error, r.failureSummary) }
                 }
             }
         }

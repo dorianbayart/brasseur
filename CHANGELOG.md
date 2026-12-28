@@ -2,6 +2,10 @@
 
 [Français](CHANGELOG.fr.md)
 
+## 1.7.3 — 2026-12-28
+
+- Fixed: after moving to a new version of macOS, Brasseur wrongly reported that the check for updates had failed.
+
 ## 1.7.2 — 2026-12-28
 
 - Fixed: on macOS 27, running services had lost their purple dot in the menu.

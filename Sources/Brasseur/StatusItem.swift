@@ -34,6 +34,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var checkItem = NSMenuItem()
     private var stopItem = NSMenuItem()
     private var actionsSeparator = NSMenuItem.separator()
+    private var toolsItem = NSMenuItem()
     private var handoverItem = NSMenuItem()
     private var handoverSeparator = NSMenuItem.separator()
     private var servicesItem = NSMenuItem()
@@ -172,6 +173,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(stopItem)
         actionsSeparator = .separator()
         menu.addItem(actionsSeparator)
+        toolsItem = action("", "wrench.and.screwdriver") { AppModel.shared.appleTools?.openUpdate() }
+        menu.addItem(toolsItem)
         // Ouvre la liste sans rien lancer : c'est là qu'on voit quelle app va avec quel cask.
         handoverItem = action("", "tray.and.arrow.down") {
             WindowState.shared.section = .handover
@@ -291,7 +294,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         actionsSeparator.isHidden = freeItem.isHidden && allItem.isHidden && checkItem.isHidden
         let handover = model.handoverApps.count
         setHidden(handoverItem, handover == 0)
-        handoverSeparator.isHidden = handover == 0
+        setHidden(toolsItem, model.appleTools == nil)
+        toolsItem.title = model.appleTools?.actionLabel ?? ""
+        handoverSeparator.isHidden = handover == 0 && model.appleTools == nil
         handoverItem.title = trn(handover, "%d app à confier à Homebrew…", "%d apps à confier à Homebrew…")
         syncServices()
     }

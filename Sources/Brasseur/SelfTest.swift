@@ -8,6 +8,7 @@ enum SelfTest {
         if CommandLine.arguments.contains("--deps-test") { exit(DependentsTest.run() ? 0 : 1) }
         if CommandLine.arguments.contains("--download-test") { exit(DownloadAheadTest.run() ? 0 : 1) }
         if CommandLine.arguments.contains("--progress-test") { exit(DownloadProgressTest.run() ? 0 : 1) }
+        if CommandLine.arguments.contains("--tools-test") { exit(AppleToolsTest.run() ? 0 : 1) }
         if CommandLine.arguments.contains("--trends-test") { exit(trendsTest() ? 0 : 1) }
         if CommandLine.arguments.contains("--password-test") { passwordTest() }
         guard let runner = BrewRunner() else { print("brew introuvable"); exit(1) }

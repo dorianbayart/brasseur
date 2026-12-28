@@ -373,6 +373,13 @@ struct StatusBar: View {
                 .buttonStyle(.link)
                 .frame(maxWidth: 380, alignment: .trailing)
                 .help(error + "\n" + tr("Cliquez pour ouvrir le journal"))
+            } else if let tools = model.appleTools {
+                // Rien n'est cassé : une simple invitation, sans la couleur d'un problème.
+                Button { tools.openUpdate() } label: {
+                    Label(tools.actionLabel, systemImage: "wrench.and.screwdriver").lineLimit(1)
+                }
+                .buttonStyle(.link)
+                .help(AppleTools.help)
             }
             if let date = model.lastCheck {
                 Text(tr("Dernière vérification : %@", relativeDate(date))).foregroundStyle(.secondary)

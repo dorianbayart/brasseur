@@ -39,6 +39,15 @@ private let englishStrings: [String: String] = [
     "Pas de connexion réseau : vérification reportée.": "No network connection: check postponed.",
     "La vérification (brew update) a échoué : %@. Nouvel essai dans 15 minutes.":
         "The check (brew update) failed: %@. Trying again in 15 minutes.",
+    "L'opération a réussi. Homebrew n'a seulement pas pu recompiler pkgconf pour cette version de macOS.":
+        "The operation succeeded. Homebrew just couldn't rebuild pkgconf for this version of macOS.",
+    "L'opération a réussi. Homebrew n'a seulement pas pu recompiler pkgconf : les outils de développement d'Apple sont à mettre à jour.":
+        "The operation succeeded. Homebrew just couldn't rebuild pkgconf: Apple's developer tools need an update.",
+    "Mettre à jour les Command Line Tools d'Apple…": "Update Apple's Command Line Tools…",
+    "Mettre à jour Xcode…": "Update Xcode…",
+    "Installer les Command Line Tools d'Apple…": "Install Apple's Command Line Tools…",
+    "Homebrew en a besoin pour compiler certains paquets. Tout le reste continue de fonctionner.":
+        "Homebrew needs them to compile some packages. Everything else keeps working.",
     "Brasseur n'arrive pas à lire la liste des paquets installés : %@": "Brasseur can't read the list of installed packages: %@",
     "brew a répondu dans un format que Brasseur ne comprend pas : %@": "brew replied in a format Brasseur doesn't understand: %@",
     "Mise à jour de %@": "Upgrading %@",
