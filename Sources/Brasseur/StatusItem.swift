@@ -224,7 +224,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private func syncToolTips() {
         for (row, package) in zip(rows, store.packages) {
             let p = package.package
-            let tip = [p.versionChange, p.usageDescription, model.waits[p.id]?.help ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
+            let tip = [p.versionChange, p.usageDescription, model.waits[p.id]?.help ?? "",
+                       model.heldPackages[p.id].map(AppModel.heldHelp) ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
             if row.toolTip != tip { row.toolTip = tip }
         }
     }
@@ -280,7 +281,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         cardItem.title = card.title   // lu par VoiceOver
 
         // Masqué à 0 (tout est utilisé) : une entrée toujours grisée n'apporte rien.
-        let free = pending.filter { !$0.inUse }.count
+        let free = model.freePackages.count
         setHidden(freeItem, busy || !model.isOnline || free == 0 || (free == pending.count && card.action == .upgradeAll))
         freeItem.title = tr("Mettre à jour les paquets non utilisés (%d)", free)
         freeItem.isEnabled = !busy && model.isOnline && free > 0
@@ -370,6 +371,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         var tags: [MenuPackage.Tag] = model.failedPackages.contains { $0.id == p.id } ? [.failed] : []
         // Seule : « utilisé » ou « admin » ne compteront qu'une fois l'attente finie.
         if let wait = model.waits[p.id] { return tags + [.waiting(wait.remaining)] }
+        if let cause = model.heldPackages[p.id] { tags.append(.held(cause.title)) }
         if p.inUse { tags.append(.inUse) }
         if p.needsAdmin { tags.append(.admin) }
         return tags

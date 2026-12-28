@@ -20,7 +20,7 @@ final class AppModel: ObservableObject {
 
     let runner: BrewRunner?
 
-    @Published private(set) var packages: [BrewPackage] = []
+    @Published private(set) var packages: [BrewPackage] = [] { didSet { heldCache = nil } }
     @Published private(set) var loaded = false
     @Published private(set) var loadError: String?
     @Published private(set) var isOnline = true
@@ -85,7 +85,7 @@ final class AppModel: ObservableObject {
     @Published var badgeColor: BadgeColor { didSet { defaults.set(badgeColor.rawValue, forKey: Keys.badgeColor) } }
     @Published var openWindowAtLaunch: Bool { didSet { defaults.set(openWindowAtLaunch, forKey: Keys.openAtLaunch) } }
     @Published private(set) var ignored: Set<String> {
-        didSet { defaults.set(Array(ignored), forKey: Keys.ignored); updateWaits() }
+        didSet { heldCache = nil; defaults.set(Array(ignored), forKey: Keys.ignored); updateWaits() }
     }
     /// Apps à ne plus proposer de confier à Homebrew : identifiant de l'app, et son nom pour les réglages.
     @Published private(set) var handoverIgnored: [String: String] {
@@ -207,13 +207,17 @@ final class AppModel: ObservableObject {
         outdatedPackages.filter { !ignored.contains($0.id) && !$0.pinned }
     }
 
-    /// Paquets concernés par les mises à jour groupées : ceux-là, sauf les apps qui attendent la fin du délai.
-    var pendingPackages: [BrewPackage] { wantedPackages.filter { waits[$0.id] == nil } }
+    /// Paquets concernés par les mises à jour groupées : ceux-là, sauf les apps qui attendent la fin du délai,
+    /// et les formules qui en casseraient une ignorée ou épinglée.
+    var pendingPackages: [BrewPackage] {
+        let held = heldByExcluded
+        return wantedPackages.filter { waits[$0.id] == nil && held[$0.id] == nil }
+    }
     var waitingPackages: [BrewPackage] { wantedPackages.filter { waits[$0.id] != nil } }
 
     /// Titre quand il n'y a rien à installer : avec une app en attente, « Tout est à jour » serait faux.
     var nothingToInstallTitle: String {
-        waitingPackages.isEmpty ? tr("Tout est à jour") : tr("Rien à installer pour l'instant")
+        waitingPackages.isEmpty && heldByExcluded.isEmpty ? tr("Tout est à jour") : tr("Rien à installer pour l'instant")
     }
     /// « 2 apps attendent la fin du délai. », ou nil si aucune n'attend.
     var waitingSummary: String? {
@@ -222,6 +226,94 @@ final class AppModel: ObservableObject {
     }
 
     var pendingCount: Int { pendingPackages.count }
+
+    /// Ce que « Mettre à jour les paquets non utilisés » met à jour.
+    var freePackages: [BrewPackage] {
+        let held = heldPackages
+        return pendingPackages.filter { !$0.inUse && held[$0.id] == nil }
+    }
+
+    // MARK: Formules liées (voir LinkedUpgrades)
+
+    /// Formules qui attendent, et celle qu'elles pourraient casser en se mettant à jour avant elle. Gardé jusqu'au
+    /// prochain changement des paquets : les tables et le menu le demandent pour chaque ligne.
+    private var heldCache: (all: [String: BrewPackage], byExcluded: [String: BrewPackage])?
+    private var heldNow: (all: [String: BrewPackage], byExcluded: [String: BrewPackage]) {
+        if let heldCache { return heldCache }
+        let now = (all: held(whileStaying: { self.isExcluded($0) || $0.inUse }), byExcluded: held(whileStaying: isExcluded))
+        heldCache = now
+        return now
+    }
+    /// À cause d'une formule utilisée, ignorée ou épinglée.
+    var heldPackages: [String: BrewPackage] { heldNow.all }
+    /// À cause d'une formule ignorée ou épinglée : « Tout mettre à jour » les laisse aussi de côté.
+    private var heldByExcluded: [String: BrewPackage] { heldNow.byExcluded }
+
+    private func isExcluded(_ p: BrewPackage) -> Bool { ignored.contains(p.id) || p.pinned }
+
+    /// Ce qui doit attendre si ces paquets en retard ne sont pas mis à jour.
+    private func held(whileStaying stays: (BrewPackage) -> Bool) -> [String: BrewPackage] {
+        let outdated = outdatedPackages
+        return LinkedUpgrades.waiting(among: outdated, staying: Set(outdated.filter { $0.kind == .formula && stays($0) }.map(\.id)))
+    }
+
+    /// Les formules que cette mise à jour laisse de côté pour n'en casser aucune.
+    func held(by selection: UpgradeSelection) -> [String: BrewPackage] {
+        switch selection {
+        case .ids(let ids):
+            let broken = breakages(updating: ids)
+            guard !broken.isEmpty else { return [:] }
+            return LinkedUpgrades.waiting(among: outdatedPackages, staying: Set(broken.map(\.formula.id)))
+        case .idsAnyway: return [:]
+        case .idsExceptInUse(let ids): return held(whileStaying: { !ids.contains($0.id) && self.isExcluded($0) || $0.pinned || $0.inUse })
+        case .all: return heldByExcluded
+        case .allExceptInUse: return heldPackages
+        case .automatic:
+            let ready = Set(autoReadyPackages.map(\.id))
+            return held(whileStaying: { !ready.contains($0.id) })
+        }
+    }
+
+    /// Ces paquets en retard, avec les formules à mettre à jour en même temps. On ne laisse pas brew s'en charger :
+    /// il ne met pas à jour ce qui dépend d'une formule comme icu4c@79, dont le nom porte la version.
+    private func withCompanions(_ ids: Set<String>) -> [BrewPackage] {
+        let outdated = outdatedPackages.filter { !$0.pinned }
+        let chosen = Set(outdated.filter { ids.contains($0.id) }.map(\.id))
+        let all = chosen.union(LinkedUpgrades.companions(of: chosen, among: outdated))
+        return outdated.filter { all.contains($0.id) }
+    }
+
+    /// Les formules épinglées que la mise à jour de ces paquets risque de casser.
+    func breakages(updating ids: Set<String>) -> [LinkedUpgrades.Breakage] {
+        let outdated = outdatedPackages
+        return LinkedUpgrades.breakages(of: Set(outdated.filter(\.pinned).map(\.id)),
+                                        updating: Set(withCompanions(ids).map(\.id)), among: outdated)
+    }
+
+    /// Les formules mises à jour en même temps que ces paquets, parce qu'elles risqueraient sinon de ne plus démarrer.
+    func rescued(updating ids: Set<String>) -> [LinkedUpgrades.Breakage] {
+        let all = Set(withCompanions(ids).map(\.id))
+        return LinkedUpgrades.breakages(of: all.subtracting(ids), updating: all, among: outdatedPackages)
+    }
+
+    /// « Pas mis à jour, pour ne pas casser node, qui garde sa version pour l'instant : simdjson », une phrase par formule.
+    func heldDescriptions(_ held: [String: BrewPackage], among ids: Set<String>? = nil) -> [String] {
+        let concerned = outdatedPackages.filter { held[$0.id] != nil && ids?.contains($0.id) != false }
+        return Dictionary(grouping: concerned) { held[$0.id]!.title }.sorted { $0.key < $1.key }.map { cause, list in
+            tr("Pas mis à jour, pour ne pas casser %@, qui garde sa version pour l'instant : %@", cause,
+               list.map(\.title).joined(separator: ", "))
+        }
+    }
+    /// Info-bulle d'une formule qui attend.
+    static func heldHelp(_ cause: BrewPackage) -> String {
+        tr("Sera mis à jour en même temps que %@, qui risquerait sinon de ne plus démarrer", cause.title)
+    }
+    /// « 2 formules attendent… », ou nil si aucune n'attend.
+    var heldSummary: String? {
+        let count = heldPackages.count
+        return count == 0 ? nil : trn(count, "%d formule attend une autre, qui ne peut pas être mise à jour pour l'instant.",
+                                      "%d formules en attendent une autre, qui ne peut pas être mise à jour pour l'instant.")
+    }
 
     /// Paquets en échec qui attendent encore leur mise à jour.
     var failedPackages: [BrewPackage] {
@@ -233,6 +325,12 @@ final class AppModel: ObservableObject {
     /// Ce que la mise à jour automatique peut traiter sans risque : rien d'utilisé, rien qui a échoué récemment,
     /// et rien qui demande le mot de passe administrateur, sauf s'il a été donné il y a moins de 15 minutes.
     var autoEligiblePackages: [BrewPackage] {
+        let held = held(by: .automatic)
+        return autoReadyPackages.filter { held[$0.id] == nil }
+    }
+
+    /// Les mêmes, avant d'écarter les formules qui en casseraient une autre.
+    private var autoReadyPackages: [BrewPackage] {
         let now = Date()
         let hasPassword = AdminPasswordCache.shared.current != nil
         return pendingPackages.filter { p in
@@ -845,7 +943,10 @@ final class AppModel: ObservableObject {
     // MARK: Mises à jour
 
     enum UpgradeSelection {
+        /// Ces paquets-là, et ce qu'ils casseraient. Ceux qui casseraient une formule épinglée sont laissés de côté.
         case ids(Set<String>)
+        /// Les mêmes, y compris ceux-là : la personne a été prévenue et l'a accepté.
+        case idsAnyway(Set<String>)
         /// Ces paquets-là, sauf ceux qui sont utilisés au moment de la mise à jour.
         case idsExceptInUse(Set<String>)
         case all
@@ -855,7 +956,7 @@ final class AppModel: ObservableObject {
         /// Choisis par Brasseur et non par la personne : les apps qui attendent la fin du délai n'y sont pas.
         var isBulk: Bool {
             switch self {
-            case .ids, .idsExceptInUse: return false
+            case .ids, .idsAnyway, .idsExceptInUse: return false
             case .all, .allExceptInUse, .automatic: return true
             }
         }
@@ -883,7 +984,7 @@ final class AppModel: ObservableObject {
         let list = resolve(selection)
         let safe: UpgradeSelection
         switch selection {
-        case .ids(let ids), .idsExceptInUse(let ids): safe = .idsExceptInUse(ids)
+        case .ids(let ids), .idsAnyway(let ids), .idsExceptInUse(let ids): safe = .idsExceptInUse(ids)
         case .all, .allExceptInUse: safe = .allExceptInUse
         case .automatic: safe = .automatic
         }
@@ -916,7 +1017,7 @@ final class AppModel: ObservableObject {
         }
         let title: String
         switch selection {
-        case .ids(let ids):
+        case .ids(let ids), .idsAnyway(let ids):
             let names = packages.filter { ids.contains($0.id) }.map(\.title)
             title = label ?? (names.count == 1 ? tr("Mise à jour de %@", names[0]) : tr("Mise à jour de %d paquets", names.count))
         case .idsExceptInUse:
@@ -938,10 +1039,15 @@ final class AppModel: ObservableObject {
 
     private func resolve(_ selection: UpgradeSelection) -> [BrewPackage] {
         switch selection {
-        case .ids(let ids): return outdatedPackages.filter { ids.contains($0.id) && !$0.pinned }
-        case .idsExceptInUse(let ids): return outdatedPackages.filter { ids.contains($0.id) && !$0.pinned && !$0.inUse }
+        case .ids(let ids):
+            let held = held(by: selection)
+            return withCompanions(ids.filter { held[$0] == nil })
+        case .idsAnyway(let ids): return withCompanions(ids)
+        case .idsExceptInUse(let ids):
+            let held = held(by: selection)
+            return withCompanions(Set(outdatedPackages.filter { ids.contains($0.id) && !$0.inUse && held[$0.id] == nil }.map(\.id)))
         case .all: return pendingPackages
-        case .allExceptInUse: return pendingPackages.filter { !$0.inUse }
+        case .allExceptInUse: return freePackages
         case .automatic: return usageKnown ? autoEligiblePackages : []
         }
     }
@@ -970,6 +1076,10 @@ final class AppModel: ObservableObject {
                                 usedSince.map(\.title).joined(separator: ", ")))
             let ids = Set(usedSince.map(\.id))
             list.removeAll { ids.contains($0.id) }
+            // Et ce qui les casserait attend avec eux.
+            let linked = LinkedUpgrades.waiting(among: outdatedPackages, staying: ids)
+            for text in heldDescriptions(linked, among: Set(list.map(\.id))) { appendLog(.info, text) }
+            list.removeAll { linked[$0.id] != nil }
         }
         let isAutomatic: Bool
         if case .automatic = selection { isAutomatic = true } else { isAutomatic = false }
@@ -992,6 +1102,9 @@ final class AppModel: ObservableObject {
                 appendLog(.info, tr("Pas mis à jour, car utilisés en ce moment : %@", skipped.map(\.title).joined(separator: ", ")))
             }
         }
+        var named: Set<String>?
+        if case .idsExceptInUse(let ids) = selection { named = ids } else if case .ids(let ids) = selection { named = ids }
+        for text in heldDescriptions(held(by: selection), among: named) { appendLog(.info, text) }
         if isAutomatic, autoPassword == nil {
             let admin = pendingPackages.filter { $0.needsAdmin && !$0.inUse }
             if !admin.isEmpty {
@@ -1055,7 +1168,8 @@ final class AppModel: ObservableObject {
 
         if !formulae.isEmpty {
             var env = inUseCleanupProtection()
-            // Ne pas embarquer des paquets utilisés via la mise à jour de leurs dépendances.
+            // Ne pas embarquer des paquets utilisés via la mise à jour de leurs dépendances. Celles qui pourraient
+            // les casser ne sont pas dans la liste (LinkedUpgrades).
             if protectInUse { env["HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK"] = "1" }
             await beginInstalling(formulae)
             let r = await runner.run(["upgrade", "--formula", "--yes"] + formulae.map(\.name),

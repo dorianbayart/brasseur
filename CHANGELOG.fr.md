@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.md)
 
+## 1.7.7 — 2026-12-28
+
+- Corrigé : un outil utilisé, comme node, pouvait ne plus démarrer après la mise à jour d'une de ses bibliothèques.
+- Brasseur prévient avant une mise à jour qui risque de casser un autre outil.
+
 ## 1.7.5 — 2026-12-28
 
 - Les mises à jour sont maintenant téléchargées en avance par défaut.

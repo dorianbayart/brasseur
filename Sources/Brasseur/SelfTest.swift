@@ -6,6 +6,7 @@ enum SelfTest {
     static func run() {
         if CommandLine.arguments.contains("--delay-test") { exit(ReleaseDelayTest.run() ? 0 : 1) }
         if CommandLine.arguments.contains("--deps-test") { exit(DependentsTest.run() ? 0 : 1) }
+        if CommandLine.arguments.contains("--links-test") { exit(LinkedUpgradesTest.run() ? 0 : 1) }
         if CommandLine.arguments.contains("--download-test") { exit(DownloadAheadTest.run() ? 0 : 1) }
         if CommandLine.arguments.contains("--progress-test") { exit(DownloadProgressTest.run() ? 0 : 1) }
         if CommandLine.arguments.contains("--tools-test") { exit(AppleToolsTest.run() ? 0 : 1) }

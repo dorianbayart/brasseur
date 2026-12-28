@@ -247,6 +247,7 @@ enum ControlCommands {
         if p.outdated { d["latestVersion"] = p.latestVersion }
         if p.inUse { d["usage"] = p.usageDescription }
         if let wait = model.waits[p.id] { d["waitingUntil"] = iso(wait.end) }
+        if let cause = model.heldPackages[p.id] { d["waitingFor"] = cause.name }
         if let tap = p.tap { d["tap"] = tap }
         if !p.desc.isEmpty { d["description"] = p.desc }
         if let homepage = p.homepage { d["homepage"] = homepage }
@@ -262,6 +263,7 @@ enum ControlCommands {
         if p.title != p.name { text += "  [\(p.name)]" }
         if p.inUse { text += "  (" + p.usageDescription + ")" }
         if let wait = model.waits[p.id] { text += "  " + tr("attend jusqu'au %@", exactDate(wait.end)) }
+        if let cause = model.heldPackages[p.id] { text += "  " + tr("attend %@", cause.title) }
         return text
     }
 
@@ -357,6 +359,9 @@ enum ControlCommands {
                                                        : (quitApps ? .ids(ids) : .idsExceptInUse(ids))
         let approved = quitApps ? Set(model.inUseImpact(of: selection).affected.map(\.id)) : []
         let skipped = quitApps ? [] : targets.filter(\.inUse)
+        // Mises à jour maintenant, elles en casseraient une autre : elles attendent, ce n'est pas un échec.
+        let held = model.held(by: selection)
+        let waiting = targets.filter { held[$0.id] != nil && (quitApps || !$0.inUse) }
         let before = Dictionary(targets.map { ($0.id, $0.installedVersion) }, uniquingKeysWith: { a, _ in a })
 
         let queuedUp = await model.requestUpgrade(selection, approvedInUse: approved, label: nil)
@@ -364,15 +369,18 @@ enum ControlCommands {
             text.append(tr("Pas mis à jour, car utilisés en ce moment (ajoutez --quit-apps pour les fermer puis les relancer) : %@",
                            skipped.map(\.title).joined(separator: ", ")))
         }
+        text += model.heldDescriptions(held, among: ids)
+        let untouched = skipped.count + waiting.count
         guard queuedUp else {
-            if skipped.count < targets.count { text.append(tr("Mise à jour annulée.")) }
-            return Reply(ok: skipped.count == targets.count,
-                         result: ["upgraded": [String](), "failed": [String](), "skippedInUse": skipped.map(\.name)], text: text)
+            if untouched < targets.count { text.append(tr("Mise à jour annulée.")) }
+            return Reply(ok: untouched == targets.count,
+                         result: ["upgraded": [String](), "failed": [String](), "skippedInUse": skipped.map(\.name),
+                                  "waitingForOthers": waiting.map(\.name)], text: text)
         }
         guard bool(args, "wait", true) else { return queued() }
         await model.waitForQueue()
 
-        let skippedIDs = Set(skipped.map(\.id))
+        let skippedIDs = Set((skipped + waiting).map(\.id))
         var upgraded: [BrewPackage] = []
         var failed: [BrewPackage] = []
         var later: [BrewPackage] = []
@@ -386,7 +394,8 @@ enum ControlCommands {
         if !failed.isEmpty { text.append(tr("Pas mis à jour : %@ (le journal dit pourquoi).", failed.map(\.title).joined(separator: ", "))) }
         if !later.isEmpty { text.append(tr("Brasseur se met à jour une fois fermé, puis se relance.")) }
         return Reply(ok: failed.isEmpty,
-                     result: ["upgraded": upgraded.map(\.name), "failed": failed.map(\.name), "skippedInUse": skipped.map(\.name)],
+                     result: ["upgraded": upgraded.map(\.name), "failed": failed.map(\.name), "skippedInUse": skipped.map(\.name),
+                              "waitingForOthers": waiting.map(\.name)],
                      text: text)
     }
 

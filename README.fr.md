@@ -102,7 +102,8 @@ ni épinglés (`brew pin`), ni ignorés :
 
 - les formules avec `brew upgrade --formula --yes`, et
   `HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1` pour qu'un paquet utilisé ne soit pas mis à
-  jour en tant que dépendant d'un autre ;
+  jour en tant que dépendant d'un autre. Les formules liées à un paquet qui garde sa version
+  attendent avec lui (voir plus bas) ;
 - les casks un par un, avec `brew upgrade --cask --yes --greedy`. Un cask qui demande le
   mot de passe administrateur n'est mis à jour que si vous l'avez donné il y a moins de
   15 minutes. Sinon, il attend, et aucune fenêtre ne s'ouvre ;
@@ -141,6 +142,20 @@ l'installation, quand c'est possible**, Brasseur télécharge les mises à jour 
 - un seul téléchargement à la fois, en priorité basse, et jamais pendant une autre
   commande brew qu'une mise à jour. Un téléchargement interrompu reprend là où il
   s'était arrêté.
+
+**Mettre à jour ensemble les formules liées.** Si node est utilisé, mettre à jour seulement
+simdjson, une de ses bibliothèques, pourrait l'empêcher de démarrer la fois suivante. Quand
+une formule en retard garde sa version (utilisée, ignorée ou épinglée), Brasseur fait donc
+attendre :
+
+- ses dépendances en retard, sauf si Homebrew indique, par leur numéro de compatibilité,
+  que la nouvelle version peut remplacer l'ancienne. Sans numéro, elles attendent ;
+- les formules en retard qui dépendent d'une formule en attente, puis leurs propres
+  dépendances, et ainsi de suite.
+
+La table et le journal disent quelle formule elles attendent. Leurs fichiers sont téléchargés
+en avance, et tout se met à jour ensemble dès que c'est possible. Si vous mettez l'une d'elles
+à jour vous-même, Brasseur vous dit d'abord ce qu'elle risque de casser.
 
 **Protéger les programmes qui tournent.** Les formules utilisées, et leurs dépendances,
 gardent leur ancienne version sur le disque : elles sont passées à

@@ -439,6 +439,9 @@ struct StatusBadges: View {
         if let wait = model.waits[package.id], !model.isActiveOrQueued(package.id) {
             chips.append(Chip(text: wait.remaining, symbol: "hourglass", tone: .neutral, help: wait.help))
         }
+        if let cause = model.heldPackages[package.id], !model.isActiveOrQueued(package.id) {
+            chips.append(Chip(text: tr("attend %@", cause.title), symbol: "hourglass", tone: .neutral, help: AppModel.heldHelp(cause)))
+        }
         if package.inUse { chips.append(.inUse(help: package.usageDescription)) }
         if package.extensionActive {
             chips.append(Chip(text: tr("extension"), symbol: "puzzlepiece.extension.fill", tone: .running,

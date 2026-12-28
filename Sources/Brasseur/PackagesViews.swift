@@ -22,7 +22,7 @@ struct PendingAction: Identifiable {
 }
 
 /// Confirmation avant une mise à jour qui fermerait des apps ouvertes, redémarrerait des services
-/// ou remplacerait des programmes en cours. Mêmes textes dans la fenêtre et dans les menus.
+/// remplacerait des programmes en cours, ou risquerait de casser une formule. Mêmes textes dans la fenêtre et dans les menus.
 struct UpgradeConfirmation {
     let selection: AppModel.UpgradeSelection
     /// La même mise à jour sans les paquets utilisés, et son nombre de paquets.
@@ -38,27 +38,44 @@ struct UpgradeConfirmation {
     @MainActor init?(_ selection: AppModel.UpgradeSelection) {
         let model = AppModel.shared
         let impact = model.inUseImpact(of: selection)
-        guard !impact.affected.isEmpty else { return nil }
+        // Formules liées : celles qui viennent avec et que la personne n'a pas choisies, et celles, épinglées, qui risquent de casser.
+        var ids = Set<String>()
+        if case .ids(let chosen) = selection { ids = chosen }
+        let broken = model.breakages(updating: ids)
+        let rescued = model.rescued(updating: ids).filter { $0.formula.inUse || model.isIgnored($0.formula) }
+        guard !impact.affected.isEmpty || !broken.isEmpty || !rescued.isEmpty else { return nil }
+        if !broken.isEmpty {
+            // L'accord porte aussi sur les paquets utilisés que cette mise à jour-là dérangerait.
+            let anyway = AppModel.UpgradeSelection.idsAnyway(ids)
+            let affected = model.inUseImpact(of: anyway).affected
+            self.selection = anyway
+            safeSelection = impact.safe
+            safeCount = impact.safeCount
+            approvedInUse = Set(affected.map(\.id))
+            title = tr("Mettre à jour %@ risque de casser %@", Self.names(broken.map(\.dependency)), Self.names(broken.map(\.formula)))
+            message = Self.message(broken.map {
+                tr("%@ est épinglé : il garde sa version, et risque de ne plus démarrer avec la nouvelle version de %@ (%@).",
+                   $0.formula.title, $0.dependency.title, $0.compatibility)
+            } + Self.together(rescued) + affected.map { Self.line($0, model.inUseEffect($0)) })
+            confirmLabel = tr("Mettre à jour quand même")
+            return
+        }
         self.selection = selection
         safeSelection = impact.safe
         safeCount = impact.safeCount
         approvedInUse = Set(impact.affected.map(\.id))
 
         let effects = impact.affected.map { ($0, model.inUseEffect($0)) }
-        if impact.total == 1, let p = impact.affected.first {
+        if !rescued.isEmpty {
+            title = tr("Mettre à jour %@ en même temps ?", Self.names(rescued.map(\.formula)))
+        } else if impact.total == 1, let p = impact.affected.first {
             title = tr("Mettre à jour %@ ?", p.title)
         } else {
             title = trn(impact.affected.count, "Un des paquets à mettre à jour est utilisé en ce moment",
                         "%d paquets à mettre à jour sont utilisés en ce moment")
         }
 
-        message = Self.message(effects.map { p, effect in
-            switch effect {
-            case .closesApp: return tr("%@ : l'app sera fermée puis relancée.", p.title)
-            case .restartsService: return tr("%@ : le service sera redémarré.", p.title)
-            case .replacedWhileRunning, nil: return tr("%@ est utilisé en ce moment (%@).", p.title, p.usageDescription)
-            }
-        })
+        message = Self.message(Self.together(rescued) + effects.map { Self.line($0.0, $0.1) })
 
         let services = effects.filter { $0.1 == .restartsService }.count
         if effects.contains(where: { $0.1 == .closesApp }) {
@@ -66,8 +83,33 @@ struct UpgradeConfirmation {
         } else if services > 0 {
             confirmLabel = trn(services, "Mettre à jour et redémarrer le service", "Mettre à jour et redémarrer les services")
         } else {
-            confirmLabel = tr("Mettre à jour quand même")
+            confirmLabel = rescued.isEmpty ? tr("Mettre à jour quand même") : tr("Mettre à jour ensemble")
         }
+    }
+
+    /// Ce que la mise à jour fait à un paquet utilisé.
+    @MainActor private static func line(_ p: BrewPackage, _ effect: AppModel.InUseEffect?) -> String {
+        switch effect {
+        case .closesApp: return tr("%@ : l'app sera fermée puis relancée.", p.title)
+        case .restartsService: return tr("%@ : le service sera redémarré.", p.title)
+        case .replacedWhileRunning, nil: return tr("%@ est utilisé en ce moment (%@).", p.title, p.usageDescription)
+        }
+    }
+
+    /// Pourquoi des formules qu'on n'a pas choisies sont mises à jour aussi : une phrase par formule.
+    @MainActor private static func together(_ rescued: [LinkedUpgrades.Breakage]) -> [String] {
+        var seen = Set<String>()
+        return rescued.filter { seen.insert($0.formula.id).inserted }.map {
+            let text = tr("%@ doit être mis à jour en même temps que %@, sinon il risque de ne plus démarrer (%@).",
+                          $0.formula.title, $0.dependency.title, $0.compatibility)
+            return AppModel.shared.isIgnored($0.formula) ? text + " " + tr("Vous aviez choisi d'ignorer ses mises à jour.") : text
+        }
+    }
+
+    /// « node, entrenous », sans répétition.
+    private static func names(_ list: [BrewPackage]) -> String {
+        var seen = Set<String>()
+        return list.filter { seen.insert($0.id).inserted }.map(\.title).joined(separator: ", ")
     }
 
     /// Une ligne par app ou paquet dérangé, sans que le dialogue dépasse l'écran.
@@ -150,14 +192,14 @@ struct UpdatesView: View {
         let buttonWidth = waiting > 0 ? max(92, UpgradeButton.nowWidth) : 92
         // Et le temps restant reste lisible, sauf à côté de l'inspecteur, qui le montre déjà.
         let stateWidth: CGFloat = waiting > 0 && !ui.inspectorVisible ? 108 : 40
-        let free = bulk.filter { !$0.inUse }
-        let inUse = bulk.count - free.count
+        let free = model.freePackages
+        let inUse = bulk.filter(\.inUse).count
 
         VStack(spacing: 0) {
             // Titre et boutons sur une ligne ; quand l'inspecteur ou une fenêtre étroite prend la place,
             // les boutons passent sous le titre au lieu de pousser la barre latérale.
             TitleAndActionsLayout {
-                header(outdated: outdated.count, bulk: bulk.count, inUse: inUse, waiting: waiting)
+                header(bulk: bulk.count, inUse: inUse)
                 HStack(spacing: 12) { actions(bulk: bulk.count, free: free.count) }
             }
             .padding(16)
@@ -232,7 +274,7 @@ struct UpdatesView: View {
     }
 
     /// Nombre de mises à jour, puis ce qui ne sera pas mis à jour d'un coup.
-    private func header(outdated: Int, bulk: Int, inUse: Int, waiting: Int) -> some View {
+    private func header(bulk: Int, inUse: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             // Même nombre que la barre des menus, le Dock et la barre latérale : les mises à jour
             // ignorées, épinglées ou en attente sont listées, mais comptées à part dans la phrase du dessous.
@@ -241,7 +283,7 @@ struct UpdatesView: View {
                  : bulk == 0 ? model.nothingToInstallTitle
                  : trn(bulk, "%d mise à jour disponible", "%d mises à jour disponibles"))
                 .font(.title2.weight(.semibold))
-            let detail = summary(outdated: outdated, bulk: bulk, inUse: inUse, waiting: waiting)
+            let detail = summary(bulk: bulk, inUse: inUse)
             if !detail.isEmpty {
                 Text(detail).foregroundStyle(.secondary)
             }
@@ -282,13 +324,14 @@ struct UpdatesView: View {
     }
 
     /// Ce qui ne sera pas mis à jour d'un coup, en phrases courtes ; vide quand il n'y a rien à dire.
-    private func summary(outdated: Int, bulk: Int, inUse: Int, waiting: Int) -> String {
+    private func summary(bulk: Int, inUse: Int) -> String {
         var parts: [String] = []
         if inUse > 0 {
             parts.append(trn(inUse, "%d paquet est utilisé en ce moment.", "%d paquets sont utilisés en ce moment."))
         }
         if let waitingSummary = model.waitingSummary { parts.append(waitingSummary) }
-        let excluded = outdated - bulk - waiting
+        if let heldSummary = model.heldSummary { parts.append(heldSummary) }
+        let excluded = model.outdatedPackages.filter { $0.pinned || model.isIgnored($0) }.count
         if excluded > 0 {
             parts.append(trn(excluded, "La liste montre aussi %d paquet ignoré ou épinglé.",
                              "La liste montre aussi %d paquets ignorés ou épinglés."))

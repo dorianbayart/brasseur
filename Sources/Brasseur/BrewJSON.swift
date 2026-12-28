@@ -15,7 +15,10 @@ struct FormulaJSON: Decodable {
         let stable: Spec?
     }
     struct Installed: Decodable {
-        struct Dep: Decodable { let full_name: String }
+        struct Dep: Decodable {
+            let full_name: String
+            let compatibility_version: Int?
+        }
         let version: String
         let installed_on_request: Bool?
         let runtime_dependencies: [Dep]?
@@ -38,6 +41,7 @@ struct FormulaJSON: Decodable {
     let disable_replacement_cask: String?
     let caveats: String?
     let dependencies: [String]?
+    let compatibility_version: Int?
     let versions: Versions?
     let bottle: Bottle?
     let installed: [Installed]?
@@ -190,7 +194,11 @@ enum BrewParser {
                 autoUpdates: false, needsAdmin: false, deprecated: (f.deprecated ?? false) || (f.disabled ?? false),
                 appPaths: [], serviceStatus: service?.status, serviceUser: service?.user,
                 runtimeDeps: installed.runtime_dependencies?.map(\.full_name) ?? [], fullName: f.full_name,
-                downloadURLs: f.bottle?.stable?.files?.values.compactMap(\.url).sorted() ?? []))
+                downloadURLs: f.bottle?.stable?.files?.values.compactMap(\.url).sorted() ?? [],
+                nextDeps: f.dependencies ?? [], compatibility: f.compatibility_version,
+                depsCompatibility: Dictionary((installed.runtime_dependencies ?? []).compactMap { dep in
+                    dep.compatibility_version.map { (dep.full_name, $0) }
+                }) { $1 }))
         }
         for c in infoRoot.casks ?? [] {
             guard let installed = c.installed else { continue }

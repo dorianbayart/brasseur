@@ -3,6 +3,34 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+# SDK de macOS : celui des outils d'Apple installés, le plus récent. Depuis le SDK 27, SwiftUI a besoin d'un module
+# (SwiftUIMacros) absent des Command Line Tools : sans Xcode, on prend le SDK le plus récent qui s'en passe.
+# Ça ne change rien pour les utilisateurs : la version minimale de macOS est dans Package.swift.
+# Pour en choisir un autre : SDKROOT=/chemin/MacOSX….sdk scripts/build.sh
+can_build() {
+    ! grep -rqs 'type: "StateMacro"' "$1/System/Library/Frameworks/SwiftUI.framework/Versions/A/Modules" \
+        "$1/System/Library/Frameworks/SwiftUICore.framework/Versions/A/Modules"
+}
+TOOLS=$(xcode-select -p)
+if [ -z "${SDKROOT:-}" ]; then
+    SDKROOT=$(xcrun --sdk macosx --show-sdk-path)
+    case "$TOOLS" in *CommandLineTools*)
+        if ! can_build "$SDKROOT" && [ -z "$(find "$TOOLS/usr/lib/swift" -name 'libSwiftUIMacros.dylib' 2>/dev/null)" ]; then
+            SDKROOT=
+            for sdk in $(find "$TOOLS/SDKs" -maxdepth 1 -type d -name 'MacOSX[0-9]*.sdk' | sort -rV); do
+                if can_build "$sdk"; then SDKROOT=$sdk; break; fi
+            done
+            if [ -z "$SDKROOT" ]; then
+                echo "Aucun SDK utilisable avec les Command Line Tools : installez Xcode, puis lancez sudo xcode-select -s /Applications/Xcode.app" >&2
+                exit 1
+            fi
+        fi ;;
+    esac
+fi
+export SDKROOT
+SDK_VERSION=$(/usr/libexec/PlistBuddy -c "Print :Version" "$SDKROOT/SDKSettings.plist")
+echo "SDK macOS $SDK_VERSION"
+
 swift build -c release
 
 APP=build/Brasseur.app
@@ -21,6 +49,14 @@ fi
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/Brasseur" "$APP/Contents/MacOS/Brasseur"
+# Certaines versions de Swift inscrivent la version minimale de macOS à la place de celle du SDK, et macOS donnerait
+# alors à Brasseur l'apparence d'une app ancienne.
+BINARY="$APP/Contents/MacOS/Brasseur"
+if ! vtool -show-build "$BINARY" | grep -q "sdk $SDK_VERSION\$"; then
+    MINIMUM=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" Resources/Info.plist)
+    vtool -set-build-version macos "$MINIMUM" "$SDK_VERSION" -replace -output "$BINARY.sdk" "$BINARY" 2>/dev/null
+    chmod 755 "$BINARY.sdk" && mv "$BINARY.sdk" "$BINARY"
+fi
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp "$ICON" "$APP/Contents/Resources/AppIcon.icns"
 # Les nouveautés, lues par la section « Nouveautés » de la fenêtre (WhatsNew.swift).

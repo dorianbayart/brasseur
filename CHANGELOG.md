@@ -2,6 +2,11 @@
 
 [Français](CHANGELOG.fr.md)
 
+## 1.7.7 — 2026-12-28
+
+- Fixed: a tool in use, such as node, could stop launching after one of its libraries was upgraded.
+- Brasseur warns you before an upgrade that may break another tool.
+
 ## 1.7.5 — 2026-12-28
 
 - Updates are now downloaded ahead of time by default.

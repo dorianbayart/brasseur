@@ -462,6 +462,26 @@ private let englishStrings: [String: String] = [
     "Sortie de cette version": "Version released",
     "Fin de l'attente": "Wait ends",
     "Rien à installer pour l'instant": "Nothing to install for now",
+    // Formules qui attendent pour ne pas en casser une autre
+    "attend %@": "waiting for %@",
+    "compatibilité %d → %d": "compatibility %d → %d",
+    "compatibilité inconnue": "compatibility unknown",
+    "Mettre à jour %@ risque de casser %@": "Upgrading %@ may break %@",
+    "%@ est épinglé : il garde sa version, et risque de ne plus démarrer avec la nouvelle version de %@ (%@).":
+        "%@ is pinned: it keeps its version, and may no longer launch with the new version of %@ (%@).",
+    "%@ doit être mis à jour en même temps que %@, sinon il risque de ne plus démarrer (%@).":
+        "%@ must be upgraded together with %@, or it may no longer launch (%@).",
+    "Vous aviez choisi d'ignorer ses mises à jour.": "You had chosen to ignore its updates.",
+    "Mettre à jour %@ en même temps ?": "Upgrade %@ at the same time?",
+    "Mettre à jour ensemble": "Upgrade Together",
+    "Sera mis à jour en même temps que %@, qui risquerait sinon de ne plus démarrer":
+        "Will be upgraded together with %@, which might not start otherwise",
+    "Pas mis à jour, pour ne pas casser %@, qui garde sa version pour l'instant : %@":
+        "Not upgraded, to avoid breaking %@, which keeps its version for now: %@",
+    "%d formule attend une autre, qui ne peut pas être mise à jour pour l'instant.":
+        "%d formula is waiting for another one that can't be upgraded for now.",
+    "%d formules en attendent une autre, qui ne peut pas être mise à jour pour l'instant.":
+        "%d formulae are waiting for another one that can't be upgraded for now.",
     "%d app attend la fin du délai.": "%d app is waiting for the delay to end.",
     "%d apps attendent la fin du délai.": "%d apps are waiting for the delay to end.",
     "Pas encore mis à jour, car leur version est récente : %@": "Not upgraded yet because their version is recent: %@",

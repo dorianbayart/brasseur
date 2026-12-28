@@ -19,7 +19,8 @@ The script runs `swift build -c release`, assembles the `.app` bundle with its i
 your keychain. macOS then recognizes Brasseur by its identifier and this certificate, so the
 permissions you gave it (Full Disk Access, App Management) survive new builds and updates.
 Without the certificate, the app is signed ad hoc and macOS forgets those permissions on every
-build. Releases are always signed with the certificate (`REQUIRE_SIGNING=1` in `release.yml`).
+build. If your Command Line Tools can't build SwiftUI apps with their newest SDK, the script picks
+an older one; the minimum macOS version doesn't change. Releases are always signed with the certificate (`REQUIRE_SIGNING=1` in `release.yml`).
 
 Headless diagnostics, without opening a window:
 
@@ -40,6 +41,7 @@ administrator password, and apps that could be handed over to Homebrew.
 | `Sources/Brasseur/BrewJSON.swift` | Parses brew's JSON output |
 | `Sources/Brasseur/Handover.swift` | Finds the apps installed without Homebrew that it could manage |
 | `Sources/Brasseur/ReleaseDelay.swift` | How long an app waits before its upgrade (no network, no clock) |
+| `Sources/Brasseur/LinkedUpgrades.swift` | Which formulae wait so that another one doesn't break |
 | `Sources/Brasseur/ReleaseDates.swift` | Reads when a cask's versions came out, on GitHub or in its tap |
 | `Sources/Brasseur/AppList.swift` | Reads an app list (a Brewfile, never executed) and compares it with this Mac |
 | `Sources/Brasseur/ProcessScanner.swift` | Finds the packages in use from running processes |
@@ -59,6 +61,7 @@ administrator password, and apps that could be handed over to Homebrew.
 | `Sources/Brasseur/WhatsNew.swift` | The What's New section, read from `CHANGELOG.md` and `CHANGELOG.fr.md` |
 | `Sources/Brasseur/SelfTest.swift` | `--selftest` |
 | `Sources/Brasseur/ReleaseDelayTest.swift` | `--selftest --delay-test` |
+| `Sources/Brasseur/LinkedUpgradesTest.swift` | `--selftest --links-test` |
 | `scripts/` | Build script and icon generator |
 | `site/` | The website, https://brasseur.0xdba.dev/ |
 | `docs/images/` | Screenshots: French in `docs/images/`, English in `docs/images/en/`. Directory badges in `docs/images/badges/` |

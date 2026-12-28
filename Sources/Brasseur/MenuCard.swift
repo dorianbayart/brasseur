@@ -122,6 +122,8 @@ struct MenuPackage: Identifiable, Equatable {
         case queued, running, done, failed, inUse, admin
         /// Attend la fin du délai (« dans 2 jours »).
         case waiting(String)
+        /// Formule qui attend celle-ci pour ne pas la casser (« attend node »).
+        case held(String)
         /// Cette app, une fois la ligne choisie : le clic passe outre le délai.
         case upgradeNow
     }
@@ -307,6 +309,7 @@ private struct MenuTag: View {
         case .inUse: return (tr("utilisé"), nil, .running)
         case .admin: return (tr("admin"), "lock", .neutral)
         case .waiting(let remaining): return (remaining, "hourglass", .neutral)
+        case .held(let cause): return (tr("attend %@", cause), "hourglass", .neutral)
         case .upgradeNow: return (tr("Mettre à jour maintenant"), nil, .neutral)
         }
     }

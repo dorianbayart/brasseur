@@ -38,7 +38,7 @@ struct BrasseurApp: App {
                 Button(tr("Mettre à jour les paquets non utilisés")) { model.upgrade(.allExceptInUse) }
                     .keyboardShortcut("u", modifiers: [.command, .shift])
                     // Une entrée du menu Brew reste à sa place : grisée quand aucun paquet non utilisé n'attend.
-                    .disabled(!model.pendingPackages.contains { !$0.inUse })
+                    .disabled(model.freePackages.isEmpty)
                 Button(tr("Tout mettre à jour")) { UpgradeConfirmation.upgradeAskingIfNeeded(.all) }
                     .disabled(model.pendingCount == 0)
                 Divider()

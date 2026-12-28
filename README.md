@@ -94,7 +94,8 @@ launched by macOS (widgets…) are shown, but don't block an upgrade.
 ignored:
 
 - formulae with `brew upgrade --formula --yes`, and `HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1`
-  so that a package in use isn't upgraded as a dependent of another one;
+  so that a package in use isn't upgraded as a dependent of another one. Formulae linked to a
+  package that keeps its version wait with it (see below);
 - casks one at a time with `brew upgrade --cask --yes --greedy`. A cask that needs the
   administrator password is upgraded only if you entered it less than 15 minutes ago.
   Otherwise it waits, and no window opens;
@@ -126,6 +127,19 @@ Brasseur downloads updates with `brew fetch`, without installing them:
   download;
 - one download at a time, at low priority, and never alongside a brew command other than
   an upgrade. An interrupted download resumes where it stopped.
+
+**Upgrading linked formulae together.** If node is in use, upgrading only simdjson, one of
+its libraries, could keep it from launching next time. So when an outdated formula keeps its
+version (in use, ignored or pinned), Brasseur holds back:
+
+- its outdated dependencies, unless Homebrew's compatibility number says that the new version
+  can replace the old one. Without a number, they wait;
+- the outdated formulae that depend on one that is waiting, then their own dependencies, and
+  so on.
+
+The table and the log say which formula they are waiting for. Their files are downloaded
+ahead of time, and everything is upgraded together as soon as possible. If you upgrade one of
+them yourself, Brasseur first tells you what it could break.
 
 **Keeping running programs safe.** Formulae in use, and their dependencies, keep their
 old version on disk: they are passed to `HOMEBREW_NO_CLEANUP_FORMULAE`, so neither the

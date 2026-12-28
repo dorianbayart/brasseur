@@ -64,6 +64,13 @@ struct BrewPackage: Identifiable, Hashable, Sendable {
     var fullName: String? = nil
     /// Adresses du fichier que brew téléchargera : elles disent de quel paquet vient un téléchargement.
     var downloadURLs: [String] = []
+    /// Dépendances directes de la version que brew installerait : elles ont pu changer depuis la version installée.
+    var nextDeps: [String] = []
+    /// Numéro de compatibilité de cette version-là : Homebrew le change quand ce qui utilise la formule doit être
+    /// recompilé. nil si la formule n'en a pas.
+    var compatibility: Int? = nil
+    /// Numéro de compatibilité de chaque dépendance quand la version installée a été compilée.
+    var depsCompatibility: [String: Int] = [:]
 
     /// Vrai si `name` désigne ce paquet, par son nom court ou par son nom avec le tap.
     func isNamed(_ name: String) -> Bool { self.name == name || fullName == name }
