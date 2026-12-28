@@ -2,6 +2,10 @@
 
 [Français](CHANGELOG.fr.md)
 
+## 1.7.4 — 2026-12-28
+
+- Fixed: on macOS 27, the menu icons had disappeared.
+
 ## 1.7.3 — 2026-12-28
 
 - Fixed: after moving to a new version of macOS, Brasseur wrongly reported that the check for updates had failed.

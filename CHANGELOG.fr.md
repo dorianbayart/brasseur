@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md)
 
+## 1.7.4 — 2026-12-28
+
+- Corrigé : sur macOS 27, les icônes du menu avaient disparu.
+
 ## 1.7.3 — 2026-12-28
 
 - Corrigé : après le passage à une nouvelle version de macOS, Brasseur annonçait à tort que la recherche de mises à jour avait échoué.

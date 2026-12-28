@@ -185,7 +185,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(handoverSeparator)
         // Les services des formules, chacun avec ses actions dans un sous-menu.
         servicesItem = NSMenuItem(title: tr("Services"), action: nil, keyEquivalent: "")
-        servicesItem.image = NSImage(systemSymbolName: "gearshape.2", accessibilityDescription: nil)
+        servicesItem.setSymbol("gearshape.2")
         let servicesMenu = NSMenu()
         servicesMenu.autoenablesItems = false
         servicesItem.submenu = servicesMenu
@@ -380,7 +380,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private func action(_ title: String, _ symbol: String, key: String = "", _ modifiers: NSEvent.ModifierFlags = .command,
                         _ handler: @escaping @MainActor () -> Void) -> NSMenuItem {
         let item = ClosureMenuItem(title: title, handler: handler)
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        item.setSymbol(symbol)
         item.keyEquivalent = key
         item.keyEquivalentModifierMask = modifiers
         item.allowsKeyEquivalentWhenHidden = !key.isEmpty
@@ -450,6 +450,22 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 }
 
+private extension NSMenuItem {
+    /// Icône d'une ligne du menu : toujours passer par ici, sinon macOS 27 la masque.
+    func setSymbol(_ name: String) {
+        image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+        keepImageVisible()
+    }
+
+    /// macOS 27 masque les symboles des menus, sauf si l'app demande à les garder. Sans effet avant.
+    /// Réglage absent du SDK 26, d'où l'accès par son nom (1 : NSMenuItemImageVisibilityVisible).
+    func keepImageVisible() {
+        if responds(to: NSSelectorFromString("setPreferredImageVisibility:")) {
+            setValue(1, forKey: "preferredImageVisibility")
+        }
+    }
+}
+
 /// Un service dans le sous-menu Services : son nom, son état et ses ports, et ses actions dans un sous-menu.
 /// Aucune info-bulle dans ces menus : elle se posait sur le sous-menu d'actions et le cachait.
 /// Démarrer, Arrêter, Redémarrer et la case de lancement sont des lignes dessinées par Brasseur : un clic ne
@@ -469,11 +485,7 @@ private final class ServiceMenuRow {
     init(name: String) {
         self.name = name
         item = NSMenuItem(title: name, action: nil, keyEquivalent: "")
-        // macOS 27 masque les symboles des menus : la pastille dit l'état du service, elle reste affichée.
-        // Réglage absent du SDK 26, d'où l'accès par son nom (1 : NSMenuItemImageVisibilityVisible).
-        if item.responds(to: NSSelectorFromString("setPreferredImageVisibility:")) {
-            item.setValue(1, forKey: "preferredImageVisibility")
-        }
+        item.keepImageVisible()   // la pastille de l'état
         // L'action est lue au moment du clic : l'état a pu changer depuis l'ouverture du menu.
         // Un service système demande le mot de passe : sa fenêtre ne s'affiche pas tant que le menu est ouvert.
         func perform(_ action: @escaping @MainActor (BrewService) -> ServiceAction?) -> @MainActor (MenuActionView) -> Void {
@@ -512,8 +524,8 @@ private final class ServiceMenuRow {
             ServicesModel.shared.revealed = name
             AppDelegate.showMainWindow()
         })
-        log.image = NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)
-        reveal.image = NSImage(systemSymbolName: "macwindow", accessibilityDescription: nil)
+        log.setSymbol("doc.text")
+        reveal.setSymbol("macwindow")
         let submenu = NSMenu()
         submenu.autoenablesItems = false
         for entry in [start.item, stop.item, restart.item, launchSeparator, launch.item, .separator(), log, reveal] {
