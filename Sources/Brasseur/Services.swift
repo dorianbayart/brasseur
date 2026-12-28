@@ -435,11 +435,15 @@ enum ServiceScanner {
         return (true, pid, exitCode)
     }
 
-    /// Ports TCP en écoute, par processus. `netstat -anv` donne le processus de chaque port,
-    /// ceux de root compris, sans mot de passe (lsof ne voit que les processus de l'utilisateur).
+    /// Ports TCP en écoute, par processus, ceux de root compris, sans mot de passe (lsof ne voit que les processus
+    /// de l'utilisateur). Jusqu'à macOS 26, `netstat -anv`. Depuis macOS 27, netstat lancé par une app ne liste
+    /// plus aucune connexion, sans signaler d'erreur (depuis le Terminal, il marche) : nettop les donne encore.
     static func listeningPorts() -> [Int32: Set<ListeningPort>] {
-        guard let output = run("/usr/sbin/netstat", ["-anv", "-p", "tcp"]) else { return [:] }
-        return parseNetstat(output)
+        if #unavailable(macOS 27) {
+            let ports = run("/usr/sbin/netstat", ["-anv", "-p", "tcp"]).map(parseNetstat) ?? [:]
+            if !ports.isEmpty { return ports }
+        }
+        return run("/usr/bin/nettop", ["-L", "1", "-m", "tcp", "-n", "-x", "-J", "state"]).map(parseNettop) ?? [:]
     }
 
     /// « tcp4  0  0  127.0.0.1.8384  *.*  LISTEN  0  0  131072  131072  syncthing:21585  … »
@@ -451,11 +455,32 @@ enum ServiceScanner {
             guard let match = line.firstMatch(of: pattern), let pid = Int32(match.2) else { continue }
             let address = match.1
             guard let dot = address.lastIndex(of: "."), let port = Int(address[address.index(after: dot)...]) else { continue }
-            let host = address[..<dot]
-            let local = host.hasPrefix("127.") || host == "::1" || host == "localhost"
-            result[pid, default: []].insert(ListeningPort(number: port, localOnly: local))
+            result[pid, default: []].insert(ListeningPort(number: port, localOnly: isLocal(address[..<dot])))
         }
         return result
+    }
+
+    /// Une ligne par processus (« Google Drive.2568,, »), suivie de ses connexions :
+    /// « tcp4 127.0.0.1:8384<->*:*,Listen, » ou, en IPv6, « tcp6 ::1.7679<->*.*,Listen, ».
+    static func parseNettop(_ output: String) -> [Int32: Set<ListeningPort>] {
+        var result: [Int32: Set<ListeningPort>] = [:]
+        let process = #/\.(\d+),[^,]*,$/#
+        let listening = #/^tcp\d*\s+(\S+)[.:](\d+)<->\S+,Listen,/#
+        var pid: Int32?
+        for line in output.split(separator: "\n") {
+            if let match = line.firstMatch(of: listening) {
+                guard let pid, let port = Int(match.2) else { continue }
+                result[pid, default: []].insert(ListeningPort(number: port, localOnly: isLocal(match.1)))
+            } else if !line.contains("<->") {
+                pid = line.firstMatch(of: process).flatMap { Int32($0.1) }
+            }
+        }
+        return result
+    }
+
+    /// Adresse joignable seulement depuis ce Mac.
+    private static func isLocal(_ host: Substring) -> Bool {
+        host.hasPrefix("127.") || host == "::1" || host == "localhost"
     }
 
     /// Lance un outil du système et rend sa sortie, ou nil s'il a échoué.

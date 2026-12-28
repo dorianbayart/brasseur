@@ -202,6 +202,18 @@ extension SelfTest {
         check("netstat : deux ports pour syncthing", parsed[21585] == [ListeningPort(number: 8384, localOnly: true), ListeningPort(number: 22000, localOnly: false)])
         check("netstat : nom de processus avec une espace", parsed[68930] == [ListeningPort(number: 7679, localOnly: true)])
         check("netstat : connexion établie ignorée", parsed.count == 2)
+        let nettop = ServiceScanner.parseNettop("""
+        ,state,
+        syncthing.21585,,
+        tcp6 *.22000<->*.*,Listen,
+        tcp4 127.0.0.1:8384<->*:*,Listen,
+        tcp4 192.168.1.10:50000<->1.2.3.4:443,Established,
+        Google Drive.68930,,
+        tcp6 ::1.7679<->*.*,Listen,
+        ssh.4081,,
+        tcp4 192.168.1.10:50001<->1.2.3.4:22,Established,
+        """)
+        check("nettop : mêmes ports que netstat", nettop == parsed)
 
         let done = DispatchSemaphore(value: 0)
         Task.detached {
@@ -210,7 +222,7 @@ extension SelfTest {
             let read = Date().timeIntervalSince(start)
             let scanStart = Date()
             let list = ServiceScanner.scan(json: r.ok ? r.stdout : Data("[]".utf8))
-            print("brew services info : \(Int(read * 1000)) ms, launchctl + netstat : \(Int(Date().timeIntervalSince(scanStart) * 1000)) ms")
+            print("brew services info : \(Int(read * 1000)) ms, launchctl + ports : \(Int(Date().timeIntervalSince(scanStart) * 1000)) ms")
             check("lecture des services", list != nil)
             for s in list ?? [] {
                 let launch = s.registered ? (s.system ? "démarrage du Mac" : "ouverture de session") : "non inscrit"

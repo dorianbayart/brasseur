@@ -2,6 +2,12 @@
 
 [Français](CHANGELOG.fr.md)
 
+## 1.7.2 — 2026-12-28
+
+- Fixed: on macOS 27, running services had lost their purple dot in the menu.
+- Fixed: on macOS 27, the ports used by services no longer appeared.
+- Fixed: on macOS 27, Full Disk Access was shown as not granted, even when it was.
+
 ## 1.7.1 — 2026-12-24
 
 - Download progress is now shown live.

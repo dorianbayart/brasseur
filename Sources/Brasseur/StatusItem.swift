@@ -464,6 +464,11 @@ private final class ServiceMenuRow {
     init(name: String) {
         self.name = name
         item = NSMenuItem(title: name, action: nil, keyEquivalent: "")
+        // macOS 27 masque les symboles des menus : la pastille dit l'état du service, elle reste affichée.
+        // Réglage absent du SDK 26, d'où l'accès par son nom (1 : NSMenuItemImageVisibilityVisible).
+        if item.responds(to: NSSelectorFromString("setPreferredImageVisibility:")) {
+            item.setValue(1, forKey: "preferredImageVisibility")
+        }
         // L'action est lue au moment du clic : l'état a pu changer depuis l'ouverture du menu.
         // Un service système demande le mot de passe : sa fenêtre ne s'affiche pas tant que le menu est ouvert.
         func perform(_ action: @escaping @MainActor (BrewService) -> ServiceAction?) -> @MainActor (MenuActionView) -> Void {

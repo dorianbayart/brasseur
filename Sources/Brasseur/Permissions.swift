@@ -75,9 +75,10 @@ final class PermissionStore: ObservableObject {
         }
     }
 
-    /// Même test que Homebrew : ce fichier ne s'ouvre qu'avec l'accès complet au disque.
+    /// Ce fichier ne s'ouvre qu'avec l'accès complet au disque. C'est la base du système et non celle de
+    /// l'utilisateur, que Homebrew teste : macOS 27 l'a déplacée, et le test répondait toujours non.
     nonisolated static func hasFullDiskAccess() -> Bool {
-        let path = NSHomeDirectory() + "/Library/Application Support/com.apple.TCC/TCC.db"
+        let path = "/Library/Application Support/com.apple.TCC/TCC.db"
         let fd = open(path, O_RDONLY)
         guard fd >= 0 else { return false }
         close(fd)

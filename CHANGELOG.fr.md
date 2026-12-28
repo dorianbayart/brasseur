@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md)
 
+## 1.7.2 — 2026-12-28
+
+- Corrigé : sur macOS 27, les services en marche n'avaient plus leur pastille violette dans le menu.
+- Corrigé : sur macOS 27, les ports des services ne s'affichaient plus.
+- Corrigé : sur macOS 27, l'accès complet au disque était indiqué comme non accordé, même quand il l'était.
+
 ## 1.7.1 — 2026-12-24
 
 - L'avancement des téléchargements s'affiche en direct.
